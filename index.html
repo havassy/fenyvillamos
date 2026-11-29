@@ -56,6 +56,9 @@ select:disabled,input:disabled{opacity:.5;cursor:default}
 #mapGesture[hidden]{display:none}
 #map.page-scroll{touch-action:pan-y!important}
 #map.page-scroll .leaflet-marker-pane,#map.page-scroll .leaflet-interactive{touch-action:pan-y}
+/* v0.10: native page scrolling, Leaflet pinch zoom. */
+#map.map-touch-active{touch-action:none!important}
+#map.map-touch-active .leaflet-marker-pane,#map.map-touch-active .leaflet-interactive{touch-action:none}
 .marker-wrap{position:relative;width:38px;height:38px;overflow:visible}
 .marker-direction{position:absolute;inset:-15px;transform-origin:50% 50%;pointer-events:none;z-index:0}
 .marker-direction[hidden]{display:none}
@@ -85,8 +88,12 @@ if(window.L){$('mapFallback').remove();map=L.map('map').setView([47.498,19.045],
   $('mapGesture').textContent=mapMoving?'Oldal görgetése':'Térkép mozgatása';
   $('mapGesture').setAttribute('aria-pressed',String(touch&&mapMoving));
   $('map').classList.toggle('page-scroll',touch&&!allow);
-  if(allow){map.dragging.enable();map.touchZoom.enable();}
-  else{map.dragging.disable();map.touchZoom.disable();}
+  $('map').classList.toggle('map-touch-active',touch&&allow);
+  // Pinch zoom stays enabled even when one-finger dragging scrolls the page.
+  // CSS pan-y permits native vertical scrolling but excludes native pinch zoom.
+  map.touchZoom.enable();
+  if(allow){map.dragging.enable();}
+  else{map.dragging.disable();}
  }
  $('mapGesture').onclick=()=>{mapMoving=!mapMoving;applyMapGesture();};
  touchLayout.addEventListener('change',()=>{mapMoving=false;applyMapGesture();});
