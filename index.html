@@ -160,7 +160,164 @@ body:has(:is(#reportDialog,#privacyDialog)[open]){overflow:hidden}
 :is(#reportDialog,#privacyDialog) .report-privacy h3{font-size:1rem;margin:14px 0 4px}
 @media(max-width:480px){:is(#reportDialog,#privacyDialog) .report-inner{padding:12px}:is(#reportDialog,#privacyDialog) .report-fields,:is(#reportDialog,#privacyDialog) .report-example{grid-template-columns:1fr}:is(#reportDialog,#privacyDialog) .report-example img{max-height:300px}:is(#reportDialog,#privacyDialog) .report-wide{grid-column:auto}}
 
-</style></head><body><main><header><div class="eyebrow">BUDAPEST • ADVENT 2026</div><h1>Fényvillamos-figyelő</h1><p class="muted">Kövesd Budapest fényvillamosait és a Mikulásbuszt élő térképen, a BKK helyzetadatai alapján!</p></header><div class="toolbar"><div class="primary-actions"><button id="refresh">Frissítés indítása</button><button class="stop" id="stop" disabled>Leállítás</button><button class="secondary" id="gps">Saját helyzet</button><button type="button" id="openReport">Fényjárat beküldése</button></div><div class="signal-settings"><div class="signal-control mode-control"><label for="signalMode">Közelségi jelzés</label><select id="signalMode"><option value="off">Kikapcsolva</option><option value="visual">Vizuális jelzés + rezgés</option><option value="sound">Vizuális jelzés + rezgés + hang</option></select></div><div class="signal-control radius-control"><label for="radius">Jelzési távolság</label><select id="radius" disabled><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="custom">Egyéni</option></select></div><div id="customRadiusWrap" class="custom-radius" hidden><label for="customRadius">Távolság (m)</label><input id="customRadius" type="number" min="100" max="10000" step="1" value="1500" inputmode="numeric"></div><div id="signalstatus" class="muted"><span id="signalMessage" role="status"></span><button type="button" id="retrySound" hidden>Hang engedélyezése</button></div><p id="gpsstatus" class="muted" role="status"></p></div></div><p id="status" role="status" class="muted">Az élő követés indítása…</p><div class="layout"><section class="panel"><div class="map-heading"><h2>Járművek a térképen</h2></div><div id="mapFrame"><div id="map"><div id="mapFallback">A térkép betöltéséhez internetkapcsolat szükséges.</div></div><div id="alert" class="alert" role="alert" hidden></div></div></section><section class="panel"><h2>Fényjáratok <span id="count" class="muted"></span></h2><div id="list"></div></section></div><footer><details><summary>Az alkalmazásról</summary><p>Adatforrás: <a href="https://bkk.hu/utazasi-informaciok/kozossegi-kozlekedes/unnepi-jaratok/" target="_blank" rel="noopener noreferrer">BKK – Ünnepi fényjáratok</a>; <a href="https://opendata.bkk.hu/data-sources" target="_blank" rel="noopener noreferrer">BKK Zrt. – BKK OpenData</a> (feldolgozott adatok, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Nem hivatalos alkalmazás. Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap közreműködők</a>.</p><p>Bekapcsolt frissítés mellett az alkalmazás körülbelül 10 másodpercenként próbál új adatokat kérni. Folyamatban lévő lekérés vagy a böngésző korlátozása miatt a frissítés késhet. A helymeghatározással kapott koordinátáidat az alkalmazás a böngészőben használja a távolságok kiszámításához, saját kiszolgálójára nem küldi el. Az OpenStreetMap térképszolgáltatójához a térképrészletek betöltésekor hálózati kérés érkezik; ennek része az IP-címed és a kért térképrészlet azonosítója. A megtekintett terület ebből megállapítható. Részletek: <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">OpenStreetMap adatvédelem</a>. A közelségi jelzés a megnyitott, aktív oldalon működik, légvonalban számolva; háttérben vagy lezárt képernyőn nem megbízható. A közelségi jelzés módja és távolsága külön választható. Rezgés csak az azt támogató eszközökön működik. A hang engedélyezéséhez szükség lehet külön érintésre. Az egyéni jelzési távolság 100–10 000 m. Az alkalmazás nem garantálja a jármű tényleges érkezését.</p><p><strong>Az alkalmazás célja és korlátai</strong></p><p>A Fényvillamos-figyelő független, nem hivatalos alkalmazás, amely kizárólag az ünnepi fényjáratok megfigyelését és megtalálását kívánja elősegíteni. Nem szolgál utazástervezésre, és nem helyettesíti a BKK hivatalos menetrendjét, utastájékoztatását vagy a BudapestGO alkalmazást.</p><p>A megjelenített helyzetadatok késhetnek, pontatlanok vagy hiányosak lehetnek. Az alkalmazás nem garantálja a járművek érkezését, közlekedését, illetve díszkivilágításuk működését. Utazás előtt ellenőrizd a járat aktuális közlekedését a BKK hivatalos felületein, és számolj azzal, hogy a térképen látható pozíció eltérhet a tényleges helyzettől.</p></details>
+</style>
+<style id="sunshine-preview-theme">
+/* Napfény a havon – kizárólag megjelenés, 30 px-es lekerekítéssel. */
+:root{color-scheme:light;--bg:#f4f7f9;--panel:#fff;--line:#e7dfce;--muted:#6d665c;--gold:#edc748;--blue:#77530d;--sun-ink:#443d33;--sun-cream:#fffaf0;--sun-focus:#856011;--sun-radius:30px}
+html{background:var(--bg)}
+body{background:radial-gradient(ellipse at 12% 0,#e6f0f733,transparent 58%),var(--bg);color:var(--sun-ink)}
+body>main{position:relative;width:calc(100% - 40px);max-width:1240px;margin:24px auto;padding:32px;background:radial-gradient(ellipse 620px 420px at 94% 0,#ffe6a975,transparent 85%),var(--sun-cream);border:1px solid #fff;border-radius:var(--sun-radius);box-shadow:0 15px 55px #604d1820}
+header{margin-bottom:26px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(2rem,4vw,2.85rem);font-weight:400;line-height:1.15;letter-spacing:-.035em;color:var(--sun-ink);overflow-wrap:anywhere}
+header>.eyebrow{color:#796c51;font-size:.73rem;letter-spacing:.15em;font-weight:650;margin-bottom:12px}
+header>p{max-width:840px;margin-top:12px;color:var(--muted)}
+h2,.faq h2{color:var(--sun-ink);font-weight:650}
+a{color:#77530d;text-underline-offset:3px}
+button,select,a.action,.custom-radius input{border-radius:var(--sun-radius)}
+button{background:var(--gold);color:#40320e;border:1px solid transparent;box-shadow:0 5px 16px #b3972a13}
+button:disabled{opacity:.52;box-shadow:none}
+button.secondary,button.stop{background:#fff;color:var(--sun-ink);border:1px solid var(--line);box-shadow:none}
+select,.custom-radius input{background:#fff;color:var(--sun-ink);border:1px solid var(--line)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,footer summary:focus-visible,.vehicle-group>summary:focus-visible,.custom-radius input:focus-visible{outline:3px solid var(--sun-focus);outline-offset:3px}
+.toolbar{gap:16px;margin-bottom:12px}
+.primary-actions{max-width:none;gap:10px}
+.primary-actions button{padding:12px 16px;min-height:50px}
+.primary-actions #openReport{background:var(--gold);color:#40320e;border:1px solid #e7bd37;box-shadow:0 7px 22px #d5aa2526}
+.signal-settings{max-width:none;padding:18px 22px;border-color:var(--line);border-radius:var(--sun-radius);background:#ffffffb8;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+.signal-settings label{color:var(--muted)}
+.signal-settings select,.signal-settings input{padding:10px 14px;border-radius:var(--sun-radius);background:#fff;color:var(--sun-ink);border:1px solid var(--line)}
+#signalstatus,#gpsstatus{color:var(--muted)}
+.signal-settings:has(#signalMessage:empty):has(#retrySound[hidden]) #signalstatus{display:none}
+.signal-settings #signalstatus,.signal-settings #signalstatus:not(:empty){height:auto;min-height:1.5em;overflow:visible}
+.signal-settings #gpsstatus:empty{display:none}
+.signal-settings #gpsstatus:not(:empty){height:auto;min-height:1.5em;overflow:visible}
+#status{color:var(--muted);height:auto;min-height:1.5em;margin:8px 0 12px}
+#retrySound{background:#e2eee3;color:#255331;border:1px solid #c2d8c6;border-radius:var(--sun-radius)}
+.layout{gap:22px}
+.panel{border:1px solid var(--line);border-radius:var(--sun-radius);background:#fff;padding:22px;box-shadow:0 10px 28px #73551d0a}
+.map-heading{margin-bottom:16px}
+.map-heading h2{font-weight:500}
+#mapFrame{border-radius:var(--sun-radius);background:#edf0e7}
+#map{height:560px;border-radius:var(--sun-radius);background:#edf1ed;color:var(--sun-ink)}
+#map .leaflet-tile-pane{filter:saturate(.65)}
+#mapFallback{color:var(--muted);padding:24px;line-height:1.6}
+.leaflet-container a{color:#705117}
+.leaflet-control-zoom{border-radius:20px!important;overflow:hidden;border:1px solid #d5d4cb!important;box-shadow:0 4px 14px #443d331c!important}
+.leaflet-control-zoom a{background:#fff;color:var(--sun-ink)}
+.leaflet-control-zoom a:hover{background:#fff4d2}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#fffaf1;color:var(--sun-ink)}
+.leaflet-popup-content-wrapper{border-radius:24px}
+.leaflet-popup-content{color:var(--sun-ink)}
+.leaflet-control-attribution{background:#ffffffeb!important;color:#595b53;margin:0 12px 8px 8px!important;padding:3px 10px!important;border-radius:12px;max-width:calc(100% - 20px);overflow-wrap:anywhere;white-space:normal}
+.leaflet-control-attribution a{color:#705117}
+.marker{background:var(--gold);color:#40320e;border-color:#fff8df;box-shadow:0 0 0 5px #edc74832,0 3px 12px #69511830}
+.vehicle-group>summary{background:#fff4d7;border:1px solid #eddfb7;border-radius:var(--sun-radius);padding:12px;gap:10px;color:var(--sun-ink)}
+.vehicle-group .group-count{color:#736747}
+.vehicle-group + .vehicle-group{margin-top:12px}
+.vehicle-group[open]>.group-rows{padding-top:2px}
+.vehicle{margin-top:10px;padding:14px 12px;border:1px solid #eee6d6;border-radius:var(--sun-radius);background:#fff;gap:11px}
+.vehicle:has(.vehicle-name:focus-visible){background:#fff8e4}
+.symbol{background:#fff0bf;color:#40320e;border-radius:50%;width:36px;height:36px}
+.vehicle-name{color:var(--sun-ink);font-weight:650}
+.vehicle-name:not(:disabled){text-decoration-color:#c49c2b}
+.vehicle .status{color:var(--muted)}
+.vehicle .status.good,.good{color:#326843}
+.vehicle .status.warn,.warn{color:#885b18}
+.vehicle-details{color:var(--muted)}
+.vehicle-details .route-line{color:var(--sun-ink)}
+.alert{border-color:#d6ad37;background:#fff3cb;color:#573e0b;border-radius:22px;box-shadow:0 5px 18px #72581124}
+#alert{bottom:55px}
+footer{color:var(--muted);margin-top:26px}
+footer>details,.faq{border:1px solid var(--line);border-radius:var(--sun-radius);background:#ffffffa8;padding:8px 20px;margin-top:14px}
+footer summary{color:#71531a}
+.faq>details{border-top:1px solid #eee4d0}
+.faq h2{padding:12px 0}
+footer p{line-height:1.7}
+#openReportPrivacy{background:#fff;color:#6e5018;border:1px solid var(--line)}
+:is(#reportDialog,#privacyDialog){border:1px solid #ddd2bb;border-radius:var(--sun-radius);background:#fffdf7;color:var(--sun-ink);box-shadow:0 24px 90px #3f351c38}
+:is(#reportDialog,#privacyDialog)::backdrop{background:#303e4d60;backdrop-filter:blur(4px)}
+:is(#reportDialog,#privacyDialog) .report-inner{padding:25px}
+:is(#reportDialog,#privacyDialog) .report-heading h2{color:var(--sun-ink);font-weight:650}
+:is(#reportDialog,#privacyDialog) :is(#closeReport,#closePrivacy){background:#fff;color:var(--sun-ink);border:1px solid var(--line);border-radius:var(--sun-radius)}
+:is(#reportDialog,#privacyDialog) .report-notice{background:#fff3cb;color:#574015;border-left-color:#d7ad35;border-radius:22px;padding:14px 16px}
+:is(#reportDialog,#privacyDialog) input:not([type=checkbox]),:is(#reportDialog,#privacyDialog) textarea{background:#fff;color:var(--sun-ink);border:1px solid #bcb3a1;border-radius:var(--sun-radius);padding:11px 15px}
+:is(#reportDialog,#privacyDialog) input[type=checkbox]{accent-color:#927017}
+:is(#reportDialog,#privacyDialog) input::placeholder,:is(#reportDialog,#privacyDialog) textarea::placeholder{color:#736c61;opacity:1}
+:is(#reportDialog,#privacyDialog) .report-details{border-radius:var(--sun-radius);background:#fffaf0;border-color:var(--line);padding:10px 16px}
+:is(#reportDialog,#privacyDialog) summary{color:#77530d}
+:is(#reportDialog,#privacyDialog) .report-hint,:is(#reportDialog,#privacyDialog) .report-example figcaption{color:var(--muted)}
+:is(#reportDialog,#privacyDialog) #send{background:var(--gold);color:#40320e;border:1px solid #e7bd37;border-radius:var(--sun-radius)}
+:is(#reportDialog,#privacyDialog) #result{border-radius:22px;background:#f0ede4;color:var(--sun-ink);border:1px solid #e5dfd1}
+:is(#reportDialog,#privacyDialog) #result[data-kind=error]{background:#fff0eb;color:#863b29;border-color:#efc9bb}
+:is(#reportDialog,#privacyDialog) #result[data-kind=ok]{background:#eaf3e9;color:#2d5a39;border-color:#caddc9}
+:is(#reportDialog,#privacyDialog) :is(input,textarea,summary):focus-visible{outline:3px solid var(--sun-focus);outline-offset:3px}
+:is(#reportDialog,#privacyDialog) .report-privacy p{line-height:1.7}
+:is(#reportDialog,#privacyDialog) .report-privacy h3{color:#67501e;margin-top:20px}
+@media(min-width:1050px){
+ header{padding-right:245px;min-height:136px}
+ .toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:22px;flex-wrap:wrap}
+ .primary-actions{display:flex;flex-wrap:wrap;max-width:none}
+ .primary-actions button{width:auto;min-width:145px}
+ .primary-actions #openReport{position:absolute;top:82px;right:32px;width:220px;min-height:52px}
+ .signal-settings{flex:1;min-width:360px;max-width:550px;padding:0;border:0;background:transparent}
+ .layout{display:block;position:relative}
+ .layout>.panel:first-child{padding:24px}
+ #mapFrame{padding-right:352px;overflow:hidden}
+ #map{border-radius:var(--sun-radius);height:620px}
+ #alert{right:364px}
+ .layout>.panel:last-child{position:absolute;top:94px;bottom:24px;right:24px;width:320px;padding:18px;border:1px solid #e9e1d3;box-shadow:0 12px 28px #604b2026;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d6c6a4 transparent}
+ .layout>.panel:last-child>h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:1.3rem}
+ .vehicle-details{height:auto;min-height:2.6em;overflow:visible}
+ .vehicle .status{height:auto;min-height:2.6em;overflow:visible}
+}
+@media(min-width:761px) and (max-width:1049px){
+ .layout{grid-template-columns:minmax(0,1fr) 310px;gap:16px}
+ .panel{padding:18px}
+ #map{height:570px}
+ .primary-actions button{padding:11px 10px}
+ .layout>.panel:last-child{max-height:680px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d6c6a4 transparent}
+}
+@media(max-width:760px){
+ body>main{width:calc(100% - 20px);margin:10px auto;padding:20px 14px;border-radius:var(--sun-radius)}
+ header{margin-bottom:22px;padding:0;min-height:0}
+ h1{font-size:clamp(1.9rem,7vw,2.65rem);line-height:1.2}
+ header>.eyebrow{font-size:.68rem;letter-spacing:.1em}
+ header>p{font-size:.95rem;line-height:1.6}
+ .primary-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .primary-actions button{font-size:.92rem;padding:11px 10px;min-height:52px;line-height:1.35}
+ .primary-actions #openReport{position:static;width:auto}
+ .signal-settings{padding:16px 14px;gap:12px 9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .signal-settings label{font-size:.8rem}
+ .signal-settings select,.signal-settings input{font-size:1rem;padding:10px 12px}
+ .signal-settings:has(.custom-radius[hidden]) .radius-control{grid-column:span 2}
+ #status{font-size:.86rem;min-height:3em;margin:8px 0 12px}
+ .layout{display:grid;grid-template-columns:1fr;gap:20px}
+ .panel{padding:16px 12px}
+ #mapFrame{padding:0}
+ #map{height:45svh;min-height:300px;max-height:480px;border-radius:var(--sun-radius)}
+ #alert{left:8px;right:8px;bottom:55px;border-radius:20px}
+ .layout>.panel:last-child{position:static;width:auto;max-height:none;overflow:visible;padding:18px 12px}
+ .map-heading{margin-bottom:14px}
+ .map-heading h2,.panel>h2{font-size:1.05rem}
+ .vehicle{padding:13px 10px;gap:9px;margin-top:9px;border-radius:var(--sun-radius)}
+ .vehicle-details{height:auto;min-height:2.6em;overflow:visible}
+ .vehicle .status{height:auto;min-height:0;overflow:visible}
+ footer>details,.faq{padding:6px 14px;border-radius:var(--sun-radius)}
+ footer summary{line-height:1.5}
+ :is(#reportDialog,#privacyDialog) .report-inner{padding:20px 16px}
+ :is(#reportDialog,#privacyDialog) .report-heading{align-items:flex-start;gap:10px}
+ :is(#reportDialog,#privacyDialog) .report-heading h2{font-size:1.16rem;line-height:1.4;overflow-wrap:anywhere}
+ :is(#reportDialog,#privacyDialog) :is(#closeReport,#closePrivacy){font-size:.9rem;padding:9px 13px}
+ :is(#reportDialog,#privacyDialog) .report-details{padding:10px 14px}
+ :is(#reportDialog,#privacyDialog) .report-notice{padding:12px 14px}
+ :is(#reportDialog,#privacyDialog) .report-fields{grid-template-columns:1fr}
+ :is(#reportDialog,#privacyDialog) .report-wide{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}:is(#reportDialog,#privacyDialog)::backdrop{backdrop-filter:none}}
+@media print{body>main{box-shadow:none;background:#fff}#mapFrame{padding:0}.layout>.panel:last-child{position:static;width:auto;max-height:none}}
+
+</style>
+</head><body><main><header><div class="eyebrow">BUDAPEST • ADVENT 2026</div><h1>Fényvillamos-figyelő</h1><p class="muted">Kövesd Budapest fényvillamosait és a Mikulásbuszt élő térképen, a BKK helyzetadatai alapján!</p></header><div class="toolbar"><div class="primary-actions"><button id="refresh">Frissítés indítása</button><button class="stop" id="stop" disabled>Leállítás</button><button class="secondary" id="gps">Saját helyzet</button><button type="button" id="openReport">Fényjárat beküldése</button></div><div class="signal-settings"><div class="signal-control mode-control"><label for="signalMode">Közelségi jelzés</label><select id="signalMode"><option value="off">Kikapcsolva</option><option value="visual">Vizuális jelzés + rezgés</option><option value="sound">Vizuális jelzés + rezgés + hang</option></select></div><div class="signal-control radius-control"><label for="radius">Jelzési távolság</label><select id="radius" disabled><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="custom">Egyéni</option></select></div><div id="customRadiusWrap" class="custom-radius" hidden><label for="customRadius">Távolság (m)</label><input id="customRadius" type="number" min="100" max="10000" step="1" value="1500" inputmode="numeric"></div><div id="signalstatus" class="muted"><span id="signalMessage" role="status"></span><button type="button" id="retrySound" hidden>Hang engedélyezése</button></div><p id="gpsstatus" class="muted" role="status"></p></div></div><p id="status" role="status" class="muted">Az élő követés indítása…</p><div class="layout"><section class="panel"><div class="map-heading"><h2>Járművek a térképen</h2></div><div id="mapFrame"><div id="map"><div id="mapFallback">A térkép betöltéséhez internetkapcsolat szükséges.</div></div><div id="alert" class="alert" role="alert" hidden></div></div></section><section class="panel"><h2>Fényjáratok <span id="count" class="muted"></span></h2><div id="list"></div></section></div><footer><details><summary>Az alkalmazásról</summary><p>Adatforrás: <a href="https://bkk.hu/utazasi-informaciok/kozossegi-kozlekedes/unnepi-jaratok/" target="_blank" rel="noopener noreferrer">BKK – Ünnepi fényjáratok</a>; <a href="https://opendata.bkk.hu/data-sources" target="_blank" rel="noopener noreferrer">BKK Zrt. – BKK OpenData</a> (feldolgozott adatok, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Nem hivatalos alkalmazás. Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap közreműködők</a>.</p><p>Bekapcsolt frissítés mellett az alkalmazás körülbelül 10 másodpercenként próbál új adatokat kérni. Folyamatban lévő lekérés vagy a böngésző korlátozása miatt a frissítés késhet. A helymeghatározással kapott koordinátáidat az alkalmazás a böngészőben használja a távolságok kiszámításához, saját kiszolgálójára nem küldi el. Az OpenStreetMap térképszolgáltatójához a térképrészletek betöltésekor hálózati kérés érkezik; ennek része az IP-címed és a kért térképrészlet azonosítója. A megtekintett terület ebből megállapítható. Részletek: <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">OpenStreetMap adatvédelem</a>. A közelségi jelzés a megnyitott, aktív oldalon működik, légvonalban számolva; háttérben vagy lezárt képernyőn nem megbízható. A közelségi jelzés módja és távolsága külön választható. Rezgés csak az azt támogató eszközökön működik. A hang engedélyezéséhez szükség lehet külön érintésre. Az egyéni jelzési távolság 100–10 000 m. Az alkalmazás nem garantálja a jármű tényleges érkezését.</p><p><strong>Az alkalmazás célja és korlátai</strong></p><p>A Fényvillamos-figyelő független, nem hivatalos alkalmazás, amely kizárólag az ünnepi fényjáratok megfigyelését és megtalálását kívánja elősegíteni. Nem szolgál utazástervezésre, és nem helyettesíti a BKK hivatalos menetrendjét, utastájékoztatását vagy a BudapestGO alkalmazást.</p><p>A megjelenített helyzetadatok késhetnek, pontatlanok vagy hiányosak lehetnek. Az alkalmazás nem garantálja a járművek érkezését, közlekedését, illetve díszkivilágításuk működését. Utazás előtt ellenőrizd a járat aktuális közlekedését a BKK hivatalos felületein, és számolj azzal, hogy a térképen látható pozíció eltérhet a tényleges helyzettől.</p></details>
 <section class="faq" aria-labelledby="faq-heading">
 <h2 id="faq-heading">Gyakori kérdések a fényjáratokról</h2>
 <details><summary>Hol jár most a fényvillamos és a Mikulásbusz Budapesten?</summary><p>A Fényvillamos-figyelő térképén a BKK OpenData által elérhetővé tett járműpozíciók láthatók. Ha egy járműhöz érkezik helyzetadat, a listában a nevére kattintva megmutathatod a térképen. A haladási irányt nyíl jelzi, ha azt az adatforrás megadja.</p></details>
@@ -331,7 +488,7 @@ function reportStatus(text,kind='info'){$('result').textContent=text;$('result')
 function refreshButton(){$('send').disabled=!HOST_OK||busy||processing||!photoBase64||!token||!form.checkValidity()||!$('vehicle').value.trim();}
 function securityStatus(text,retry=false){$('securityInfo').textContent=text;$('retry').hidden=!retry;}
 function resetChallenge(){token='';refreshButton();if(widgetId!==null&&window.turnstile){try{window.turnstile.reset(widgetId);securityStatus('Új robotellenőrzés folyamatban…');}catch{securityStatus('A robotellenőrzés újraindítása sikertelen. Frissítsd az oldalt.',true);}}}
-function initTurnstile(){if(!HOST_OK)return;if(widgetId!==null)return;try{widgetId=window.turnstile.render('#challenge',{sitekey:SITE_KEY,action:'vehicle_report',theme:'dark',language:'hu',size:'flexible','refresh-expired':'manual',callback:t=>{token=t;securityStatus('Robotellenőrzés sikeres.');refreshButton();},'expired-callback':()=>{token='';securityStatus('A robotellenőrzés lejárt. Indítsd újra.',true);refreshButton();},'timeout-callback':()=>{token='';securityStatus('A robotellenőrzés időtúllépése. Indítsd újra.',true);refreshButton();},'error-callback':()=>{token='';securityStatus('Robotellenőrzési hiba. Próbáld újra.',true);refreshButton();},'unsupported-callback':()=>{token='';securityStatus('Ez a böngésző nem támogatja a robotellenőrzést.');refreshButton();}});}catch{securityStatus('A robotellenőrzés nem indult el. Frissítsd az oldalt.');}}
+function initTurnstile(){if(!HOST_OK)return;if(widgetId!==null)return;try{widgetId=window.turnstile.render('#challenge',{sitekey:SITE_KEY,action:'vehicle_report',theme:'light',language:'hu',size:'flexible','refresh-expired':'manual',callback:t=>{token=t;securityStatus('Robotellenőrzés sikeres.');refreshButton();},'expired-callback':()=>{token='';securityStatus('A robotellenőrzés lejárt. Indítsd újra.',true);refreshButton();},'timeout-callback':()=>{token='';securityStatus('A robotellenőrzés időtúllépése. Indítsd újra.',true);refreshButton();},'error-callback':()=>{token='';securityStatus('Robotellenőrzési hiba. Próbáld újra.',true);refreshButton();},'unsupported-callback':()=>{token='';securityStatus('Ez a böngésző nem támogatja a robotellenőrzést.');refreshButton();}});}catch{securityStatus('A robotellenőrzés nem indult el. Frissítsd az oldalt.');}}
 window.initVehicleReportTurnstile=initTurnstile;
 function loadTurnstile(){if(!HOST_OK){$('host-warning').hidden=false;securityStatus('Helyi előnézet: robotellenőrzés kikapcsolva, a küldés tiltva.');return;}const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=initVehicleReportTurnstile';script.async=true;script.onerror=()=>securityStatus('A Cloudflare robotellenőrzés nem tölthető be. Frissítsd az oldalt.');document.head.append(script);}
 $('retry').addEventListener('click',resetChallenge);
