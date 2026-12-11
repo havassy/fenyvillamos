@@ -398,11 +398,64 @@ function legacyRows(raw){
     return {...v,id,status:'ok',licensePlate:id==='uv'?null:v.licensePlate,checked:raw.checked};
   });
 }
-export {CATALOG,parseVehicles,matches,buildFleet,fresh};
+
+/* Elkülönített, percenként gyorsítótárazott GTFS-RT fényjármű-adatok. */
+const MAV_FEEDS=Object.freeze({
+ rail:{url:'https://jbb.ghsq.de/gtfs/hu/1_198/vehicle-positions.pb',targets:[{id:'mav-szili-431095',vehicleId:'1:915504310953',plate:'431 095'}]},
+ bus:{url:'https://jbb.ghsq.de/gtfs/hu/hkir/vehicle-positions.pb',targets:[{id:'volan-aoav901',vehicleId:'hkir:hkir_AOAV901',plate:'AO-AV-901'}]}
+});
+const gtfsDecoder=new TextDecoder();
+function pbFields(bytes){
+ let i=0;const out=[];
+ function read(){let v=0n;for(let s=0n;s<70n;s+=7n){if(i>=bytes.length)throw Error('Truncated protobuf');const b=bytes[i++];v|=BigInt(b&127)<<s;if(!(b&128))return v;}throw Error('Invalid varint');}
+ function take(n){if(!Number.isSafeInteger(n)||n<0||n>bytes.length-i)throw Error('Invalid length');const v=bytes.subarray(i,i+n);i+=n;return v;}
+ while(i<bytes.length){const tag=Number(read()),id=Math.floor(tag/8),wire=tag%8;let v;if(!id)throw Error('Invalid field');if(wire===0)v=Number(read());else if(wire===2)v=take(Number(read()));else if(wire===1||wire===5)v=take(wire===1?8:4);else throw Error('Unsupported wire');out.push({id,wire,v});}return out;
+}
+const pbGet=(f,id,wire)=>f.find(x=>x.id===id&&x.wire===wire)?.v;
+const pbSub=(f,id)=>pbFields(pbGet(f,id,2)??new Uint8Array());
+const pbStr=(f,id)=>{const v=pbGet(f,id,2);return v?gtfsDecoder.decode(v):null;};
+const pbFloat=(f,id)=>{const v=pbGet(f,id,5);return v?new DataView(v.buffer,v.byteOffset,4).getFloat32(0,true):null;};
+function parseMavGtfs(bytes,feed,at=now()){
+ const fields=pbFields(bytes);if(!pbStr(pbSub(fields,1),1))throw Error('Invalid GTFS feed');
+ const best=new Map();
+ for(const entity of fields.filter(x=>x.id===2&&x.wire===2)){
+  const e=pbFields(entity.v);if(!pbGet(e,4,2)||pbGet(e,3,0)===1)continue;
+  const v=pbSub(e,4),vehicleId=pbStr(pbSub(v,8),1),target=feed.targets.find(t=>t.vehicleId===vehicleId);if(!target)continue;
+  const p=pbSub(v,2),trip=pbSub(v,1),lat=pbFloat(p,1),lon=pbFloat(p,2),timestamp=pbGet(v,5,0),bearing=pbFloat(p,3),speed=pbFloat(p,5);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<45||lat>49||lon<16||lon>23||!Number.isFinite(timestamp)||at-timestamp< -30||at-timestamp>300)continue;
+  if(best.has(target.id)&&best.get(target.id).timestamp>=timestamp)continue;
+  const routeId=pbStr(trip,5),routeName=feed===MAV_FEEDS.rail&&/^Z70$/.test(routeId?.split('|').at(-1)||'')?'Z70':null;
+  best.set(target.id,{id:target.id,status:'ok',vehicleId,licensePlate:target.plate,lat,lon,timestamp,bearing:Number.isFinite(bearing)&&bearing>=0&&bearing<360?bearing:null,speedKmh:Number.isFinite(speed)&&speed>=0?Math.round(speed*36)/10:null,routeId,routeName,source:'MÁV GTFS-RT',isEstimated:false});
+ }
+ return feed.targets.map(t=>best.get(t.id)||{id:t.id,status:'unavailable',source:'MÁV GTFS-RT',detail:'Jelenleg nincs friss helyzetadat.'});
+}
+const mavPending=new Map();
+async function mavGtfsResponse(request,env,feedId){
+ if(!Object.hasOwn(MAV_FEEDS,feedId))return json({error:'Ismeretlen adatforrás.'},400);
+ const feed=MAV_FEEDS[feedId],fleet=CATALOG.filter(e=>feed.targets.some(t=>t.id===e.id)).map(publicEntry);
+ const empty=(detail,status='unavailable')=>feed.targets.map(t=>({id:t.id,status,source:'MÁV GTFS-RT',detail}));
+ if(env.MAV_GTFS_DISABLED==='1')return json({schemaVersion:2,fleet,vehicles:empty('A MÁV GTFS-adatkapcsolat kikapcsolva.'),checked:now()});
+ const key=new Request(new URL('/__mav-gtfs-v1/'+feedId,request.url));
+ try{const hit=await caches.default.match(key);if(hit)return hit;}catch{}
+ if(!mavPending.has(feedId)){
+  const job=(async()=>{
+   let vehicles;try{const bytes=new Uint8Array(await requestUpstreamMav(feed.url));vehicles=parseMavGtfs(bytes,feed);}catch{vehicles=empty('A MÁV GTFS-adatforrás most nem elérhető.','error');}
+   const value={schemaVersion:2,fleet,vehicles,checked:now()};
+   try{await caches.default.put(key,json(value,200,60));}catch{}
+   return value;
+  })();mavPending.set(feedId,job);
+  job.finally(()=>{if(mavPending.get(feedId)===job)mavPending.delete(feedId);});
+ }
+ return json(await mavPending.get(feedId),200,60);
+}
+async function requestUpstreamMav(url){return request(url,{cache:'no-store'},'arrayBuffer');}
+
+export {CATALOG,parseVehicles,matches,buildFleet,fresh,parseMavGtfs,MAV_FEEDS};
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
     if(request.method!=='GET')return json({error:'Csak GET kérés engedélyezett.'},405);
+    if(url.pathname==='/api/mav-positions')return mavGtfsResponse(request,env,url.searchParams.get('feed'));
     if(url.pathname==='/api/fleet')return json({schemaVersion:2,fleet:CATALOG.map(publicEntry)});
     if(url.pathname!=='/api/positions'&&url.pathname!=='/api/lookup')return json({message:'Fényvillamos-figyelő API',endpoint:'/api/positions',fleet:'/api/fleet'},url.pathname==='/'?200:404);
     const plate=normalize(url.searchParams.get('plate'));
