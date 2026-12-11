@@ -516,7 +516,8 @@ function initListGroups(){
  $('list').replaceChildren();
  const counts=new Map();
  for(const [id] of types){const kind=vehicleKind(id);counts.set(kind,(counts.get(kind)||0)+1);}
- for(const [kind,total] of counts){
+ const groupOrder=['tram','bus','trolley','cog','train','ship'];
+ for(const [kind,total] of [...counts].sort((a,b)=>groupOrder.indexOf(a[0])-groupOrder.indexOf(b[0]))){
   const multi=total>1, shell=document.createElement(multi?'details':'div');
   shell.className='vehicle-group';shell.dataset.kind=kind;
   const content=document.createElement('div');content.className='group-rows';
