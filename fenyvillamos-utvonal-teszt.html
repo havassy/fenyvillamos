@@ -1,0 +1,764 @@
+<!doctype html><html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fényvillamos 2026 – Élő térkép | Fényvillamos-figyelő</title><meta name="description" content="Hol jár most a fényvillamos, a Mikulástroli és a Mikulásbusz Budapesten? Valós idejű járműkövetés, élő térkép, haladási irány és közelségi jelzés."><meta property="og:type" content="website"><meta property="og:title" content="Fényvillamos 2026 – Élő térkép | Fényvillamos-figyelő"><meta property="og:description" content="Hol jár most a fényvillamos, a Mikulástroli és a Mikulásbusz Budapesten? Valós idejű járműkövetés, élő térkép, haladási irány és közelségi jelzés."><meta property="og:url" content="https://havassy.github.io/fenyvillamos/"><meta property="og:image" content="https://havassy.github.io/fenyvillamos/fenyvillamos-og.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1254"><meta property="og:image:height" content="1254"><meta property="og:image:alt" content="Szemből ábrázolt villamos körvonala sárga fényekből, fehér háttéren."><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Fényvillamos 2026 – Élő térkép | Fényvillamos-figyelő"><meta name="twitter:description" content="Hol jár most a fényvillamos, a Mikulástroli és a Mikulásbusz Budapesten? Valós idejű járműkövetés, élő térkép, haladási irány és közelségi jelzés."><meta name="twitter:image" content="https://havassy.github.io/fenyvillamos/fenyvillamos-og.png"><meta name="twitter:image:alt" content="Szemből ábrázolt villamos körvonala sárga fényekből, fehér háttéren.">
+<link rel="canonical" href="https://havassy.github.io/fenyvillamos/">
+<link rel="icon" type="image/png" href="https://havassy.github.io/fenyvillamos/fenyvillamos-og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "@id": "https://havassy.github.io/fenyvillamos/#app",
+  "name": "Fényvillamos-figyelő",
+  "url": "https://havassy.github.io/fenyvillamos/",
+  "description": "Budapest ünnepi járműveinek egyedi nyilvántartása és követése térképen a BKK OpenData friss helyzetadatai alapján. Független, nem hivatalos alkalmazás.",
+  "inLanguage": "hu",
+  "applicationCategory": "TravelApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "JavaScriptet támogató böngésző és internetkapcsolat szükséges.",
+  "softwareVersion": "0.24",
+  "isAccessibleForFree": true,
+  "image": "https://havassy.github.io/fenyvillamos/fenyvillamos-og.png"
+}
+</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:20px}
+h1{margin:0}
+h2{font-size:1.15rem;margin:0 0 12px}
+.eyebrow{color:var(--gold);font-size:.8rem;letter-spacing:.13em;font-weight:700}
+.muted,small{color:var(--muted)}
+p{margin:6px 0 12px}
+.toolbar{flex-wrap:wrap}
+button,select{font:inherit;padding:10px 14px;cursor:pointer;min-height:44px;font-weight:650}
+button:disabled{cursor:default}
+.layout{display:grid;grid-template-columns:1.35fr 1fr}
+.panel{min-width:0}
+#map{isolation:isolate}
+.vehicle{display:grid;grid-template-columns:36px 1fr;align-items:start;border-top:1px solid var(--line)}
+.symbol{display:grid;place-items:center;font-weight:800;font-size:.82rem}
+.vehicle strong{display:block}
+.vehicle-name{display:inline-block;text-align:left;background:none;padding:0;min-height:0;border-radius:4px;line-height:1.5}
+.vehicle-name:not(:disabled){text-decoration:underline;text-underline-offset:3px}
+.vehicle-name:disabled{opacity:1;cursor:default}
+.custom-radius{display:flex;align-items:center;gap:6px}
+.custom-radius[hidden]{display:none}
+.custom-radius input{width:105px;padding:9px;font:inherit;min-height:44px}
+.status{font-size:.9rem;color:var(--muted)}
+.alert{border:1px solid #d5a74a;padding:12px;margin:12px 0}
+footer{font-size:.86rem}
+.marker{display:grid;place-items:center;border:2px solid #593c0a;border-radius:50%;font-weight:800;width:38px;height:38px;font-size:12px}
+@media(max-width:760px){
+ main{padding:12px}
+ #map{height:43vh}
+}
+/* Stabil elrendezés élő frissítéskor. */
+.layout{align-items:start}
+#status,#gpsstatus,#signalstatus{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.5;overflow:auto;overscroll-behavior:contain}
+#gpsstatus:empty{visibility:hidden}
+.signal-control{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-width:0}
+.signal-control select{max-width:100%;min-width:0}
+select:disabled,input:disabled{opacity:.5;cursor:default}
+#signalMessage{display:inline}
+#retrySound{font-size:.85rem;min-height:28px;padding:3px 8px;margin-left:6px;vertical-align:baseline}
+#retrySound[hidden]{display:none}
+#mapFrame{position:relative;isolation:isolate}
+#alert{position:absolute;z-index:500;left:8px;right:8px;margin:0;max-height:42%;overflow:auto;overscroll-behavior:contain;box-shadow:0 2px 8px #0005;font-size:.9rem}
+#alert[hidden]{display:none}
+#list{overflow-anchor:none}
+.vehicle>div{min-width:0}
+.vehicle .status{height:3em;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.vehicle strong{min-height:1.5em}
+@media(max-width:760px){
+ #status{height:4.5em}
+ #gpsstatus,#signalstatus:not(:empty){height:3em}
+}
+@media(max-width:380px){
+ .vehicle strong{min-height:3em}
+ .vehicle .status{height:4.5em}
+}
+/* Kezelősáv és a közelségi jelzés beállításai. */
+.toolbar{display:grid;align-items:stretch}
+.primary-actions{display:grid}
+.primary-actions button{width:100%;min-width:0;line-height:1.2}
+.signal-settings{display:grid;gap:8px 12px;align-items:end;border:1px solid var(--line)}
+.signal-settings .signal-control,.signal-settings .custom-radius{display:grid;gap:4px;min-width:0;align-items:stretch}
+.signal-settings label{font-size:.86rem;font-weight:600;line-height:1.3}
+.signal-settings select,.signal-settings input{width:100%;min-width:0;max-width:100%;font-size:.95rem;min-height:44px}
+.signal-settings .custom-radius[hidden]{display:grid;visibility:hidden;pointer-events:none}
+.signal-settings:has(.custom-radius[hidden]) .radius-control{grid-column:span 2}
+.signal-settings:has(.custom-radius[hidden]) .custom-radius{display:none}
+#signalstatus,#signalstatus:not(:empty){grid-column:1/-1;height:3.5em;margin:0;font-size:.85rem;line-height:1.4;overflow:auto;overscroll-behavior:contain}
+#signalstatus #retrySound{margin:2px 0 0 6px;min-height:32px}
+#gpsstatus{grid-column:1/-1;height:1.5em;margin:0;font-size:.85rem;line-height:1.4;overflow:hidden;visibility:hidden}
+#gpsstatus:not(:empty){visibility:visible}
+@media(max-width:760px){
+ .primary-actions{max-width:none}
+ .signal-settings{max-width:none}
+ .mode-control{grid-column:1/-1}
+ #signalstatus,#signalstatus:not(:empty){height:4.2em}
+}
+/* Járműlista és haladási irány jelölése. */
+.marker-wrap{position:relative;width:38px;height:38px;overflow:visible}
+.marker-direction{position:absolute;inset:-15px;transform-origin:50% 50%;pointer-events:none;z-index:0}
+.marker-direction[hidden]{display:none}
+.marker-direction svg{width:100%;height:100%;display:block;overflow:visible}
+.marker-wrap .marker{position:relative;z-index:1}
+@media(max-width:760px){
+ .vehicle{grid-template-columns:34px minmax(0,1fr);align-items:start}
+ .vehicle .symbol{width:34px;height:34px}
+ .vehicle strong{min-height:0;line-height:1.35}
+ .vehicle-name{line-height:1.35}
+ .vehicle .status{line-height:1.35;overscroll-behavior:auto;margin-top:3px;font-size:.86rem}
+ #status,#gpsstatus,#signalstatus,#signalstatus:not(:empty){overscroll-behavior:auto}
+ #alert{overscroll-behavior:auto}
+}
+/* Járatadatok: állandó hely az élő adatváltásokhoz. */
+.vehicle-details{height:3.9em;font-size:.86rem;line-height:1.3;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+.vehicle-details .route-line{font-weight:650}
+/* Összecsukható tájékoztató. */
+footer summary{font-weight:650;cursor:pointer;min-height:44px;padding:12px 0;line-height:20px}
+footer summary:focus-visible{border-radius:4px}
+footer details[open] summary{margin-bottom:6px}
+/* Járműtípusok színei. */
+.kind-bus{--vehicle-fill:#85c9ff;--vehicle-ink:#152637;--vehicle-outline:#235778}
+.kind-trolley{--vehicle-fill:#ed6262;--vehicle-ink:#251010;--vehicle-outline:#802626}
+.kind-ship{--vehicle-fill:#86d3da;--vehicle-ink:#152637;--vehicle-outline:#235778}
+.kind-train{--vehicle-fill:#beafe8;--vehicle-ink:#251a43;--vehicle-outline:#67518e}
+.kind-cog{--vehicle-fill:#76c99b;--vehicle-ink:#152637;--vehicle-outline:#276443}
+.symbol:is(.kind-bus,.kind-trolley,.kind-cog,.kind-ship,.kind-train),.marker-wrap:is(.kind-bus,.kind-trolley,.kind-cog,.kind-ship,.kind-train) .marker{background:var(--vehicle-fill);color:var(--vehicle-ink)}
+.marker-wrap:is(.kind-bus,.kind-trolley,.kind-cog,.kind-ship,.kind-train) .marker{border-color:var(--vehicle-outline)}
+.marker-wrap:is(.kind-bus,.kind-trolley,.kind-cog,.kind-ship,.kind-train) .marker-direction path{fill:var(--vehicle-fill);stroke:var(--vehicle-outline)}
+/* Járműtípusonként csoportosított lista. */
+.vehicle-group{min-width:0}
+.vehicle-group > summary{list-style:none;display:grid;grid-template-columns:36px minmax(0,1fr) 18px;align-items:center;min-height:60px;cursor:pointer}
+.vehicle-group > summary::-webkit-details-marker{display:none}
+.vehicle-group .group-label{min-width:0;line-height:1.35}
+.vehicle-group .group-label strong{display:block}
+.vehicle-group .group-count{display:block;font-size:.85rem;font-variant-numeric:tabular-nums;line-height:1.4}
+.vehicle-group .group-chevron{width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);justify-self:center;margin-top:-4px}
+.vehicle-group[open] .group-chevron{transform:rotate(225deg);margin-top:4px}
+@media(max-width:760px){
+ .vehicle-group > summary{grid-template-columns:34px minmax(0,1fr) 18px;gap:9px}
+ .vehicle-group > summary .symbol{width:34px;height:34px}
+}
+/* Gyakori kérdések. */
+.faq h2{margin-bottom:0}
+/* Beküldőfelület és adatkezelési tájékoztató. */
+.primary-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){
+ .primary-actions #gps{grid-column:auto}
+}
+:is(#reportDialog,#privacyDialog){width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;overscroll-behavior:contain}
+body:has(:is(#reportDialog,#privacyDialog)[open]){overflow:hidden}
+:is(#reportDialog,#privacyDialog) .report-inner{min-width:0}
+:is(#reportDialog,#privacyDialog) .report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+:is(#reportDialog,#privacyDialog) .report-heading h2{font-size:1.35rem;margin:0;line-height:1.25}
+:is(#reportDialog,#privacyDialog) :is(#closeReport,#closePrivacy){flex:none;padding:8px 14px;min-width:44px}
+:is(#reportDialog,#privacyDialog) .report-notice{border-left:3px solid var(--gold);margin:10px 0}
+:is(#reportDialog,#privacyDialog) .report-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+:is(#reportDialog,#privacyDialog) .report-wide{grid-column:1/-1}
+:is(#reportDialog,#privacyDialog) label{display:block;font-weight:600;margin-bottom:5px}
+:is(#reportDialog,#privacyDialog) input:not([type=checkbox]),:is(#reportDialog,#privacyDialog) textarea{width:100%;min-width:0;min-height:44px;font:inherit}
+:is(#reportDialog,#privacyDialog) textarea{resize:vertical;min-height:78px}
+:is(#reportDialog,#privacyDialog) input[type=file]{font-size:.875rem}
+:is(#reportDialog,#privacyDialog) input[type=checkbox]{width:20px;height:20px;flex-shrink:0;margin:3px 0 0}
+:is(#reportDialog,#privacyDialog) .report-check{display:flex;align-items:flex-start;gap:10px;font-weight:400;margin:12px 0}
+:is(#reportDialog,#privacyDialog) .report-hint{font-size:.88rem;overflow-wrap:anywhere}
+:is(#reportDialog,#privacyDialog) .report-details{border:1px solid var(--line);margin:12px 0}
+:is(#reportDialog,#privacyDialog) summary{cursor:pointer;font-weight:650;min-height:44px;display:list-item;padding:10px 0}
+:is(#reportDialog,#privacyDialog) .report-example{margin:8px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px}
+:is(#reportDialog,#privacyDialog) .report-example img{width:100%;max-height:310px;object-fit:contain;display:block;border-radius:8px;height:auto}
+:is(#reportDialog,#privacyDialog) .report-example figcaption{font-size:.9rem}
+:is(#reportDialog,#privacyDialog) #preview{max-width:100%;max-height:300px;object-fit:contain;display:block;margin:10px auto;border-radius:8px}
+:is(#reportDialog,#privacyDialog) [hidden]{display:none!important}
+:is(#reportDialog,#privacyDialog) #challenge{min-height:65px;max-width:100%}
+:is(#reportDialog,#privacyDialog) #send{width:100%;margin-top:8px}
+:is(#reportDialog,#privacyDialog) #result{height:auto;overflow-wrap:anywhere;padding:10px 12px;margin-top:12px}
+:is(#reportDialog,#privacyDialog) .report-privacy p{margin:8px 0;overflow-wrap:anywhere}
+:is(#reportDialog,#privacyDialog) .report-privacy h3{font-size:1rem;margin:14px 0 4px}
+@media(max-width:480px){
+ :is(#reportDialog,#privacyDialog) .report-inner{padding:12px}
+ :is(#reportDialog,#privacyDialog) .report-fields,:is(#reportDialog,#privacyDialog) .report-example{grid-template-columns:1fr}
+ :is(#reportDialog,#privacyDialog) .report-example img{max-height:300px}
+ :is(#reportDialog,#privacyDialog) .report-wide{grid-column:auto}
+}
+/* Világos megjelenés. */
+:root{color-scheme:light;--bg:#f4f7f9;--panel:#fff;--line:#e7dfce;--muted:#6d665c;--gold:#edc748;--blue:#77530d;--sun-ink:#443d33;--sun-cream:#fffaf0;--sun-focus:#856011;--sun-radius:30px}
+html{background:var(--bg)}
+body{background:radial-gradient(ellipse at 12% 0,#e6f0f733,transparent 58%),var(--bg);color:var(--sun-ink)}
+body>main{position:relative;width:calc(100% - 40px);max-width:1240px;margin:24px auto;padding:32px;background:radial-gradient(ellipse 620px 420px at 94% 0,#ffe6a975,transparent 85%),var(--sun-cream);border:1px solid #fff;border-radius:var(--sun-radius);box-shadow:0 15px 55px #604d1820}
+header{margin-bottom:26px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(2rem,4vw,2.85rem);font-weight:400;line-height:1.15;letter-spacing:-.035em;color:var(--sun-ink);overflow-wrap:anywhere}
+header>.eyebrow{color:#796c51;font-size:.73rem;letter-spacing:.15em;font-weight:650;margin-bottom:12px}
+header>p{max-width:840px;margin-top:12px;color:var(--muted)}
+h2,.faq h2{color:var(--sun-ink);font-weight:650}
+a{color:#77530d;text-underline-offset:3px}
+button,select,.custom-radius input{border-radius:var(--sun-radius)}
+button{background:var(--gold);color:#40320e;border:1px solid transparent;box-shadow:0 5px 16px #b3972a13}
+button:disabled{opacity:.52;box-shadow:none}
+button.secondary,button.stop{background:#fff;color:var(--sun-ink);border:1px solid var(--line);box-shadow:none}
+select,.custom-radius input{background:#fff;color:var(--sun-ink);border:1px solid var(--line)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,footer summary:focus-visible,.vehicle-group>summary:focus-visible,.custom-radius input:focus-visible{outline:3px solid var(--sun-focus);outline-offset:3px}
+.toolbar{gap:16px;margin-bottom:12px}
+.primary-actions{max-width:none;gap:10px}
+.primary-actions button{padding:12px 16px;min-height:50px}
+.primary-actions #openReport{background:var(--gold);color:#40320e;border:1px solid #e7bd37;box-shadow:0 7px 22px #d5aa2526}
+.signal-settings{max-width:none;padding:18px 22px;border-color:var(--line);border-radius:var(--sun-radius);background:#ffffffb8;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+.signal-settings label{color:var(--muted)}
+.signal-settings select,.signal-settings input{padding:10px 14px;border-radius:var(--sun-radius);background:#fff;color:var(--sun-ink);border:1px solid var(--line)}
+#signalstatus,#gpsstatus{color:var(--muted)}
+.signal-settings:has(#signalMessage:empty):has(#retrySound[hidden]) #signalstatus{display:none}
+.signal-settings #signalstatus,.signal-settings #signalstatus:not(:empty){height:auto;min-height:1.5em;overflow:visible}
+.signal-settings #gpsstatus:empty{display:none}
+.signal-settings #gpsstatus:not(:empty){height:auto;min-height:1.5em;overflow:visible}
+#status{color:var(--muted);height:auto;min-height:1.5em;margin:8px 0 12px}
+#retrySound{background:#e2eee3;color:#255331;border:1px solid #c2d8c6;border-radius:var(--sun-radius)}
+.layout{gap:22px}
+.panel{border:1px solid var(--line);border-radius:var(--sun-radius);background:#fff;padding:22px;box-shadow:0 10px 28px #73551d0a}
+#mapFrame{border-radius:var(--sun-radius);background:#edf0e7}
+#map{height:560px;border-radius:var(--sun-radius);background:#edf1ed;color:var(--sun-ink)}
+#map .leaflet-tile-pane{filter:saturate(.65)}
+#mapFallback{color:var(--muted);padding:24px;line-height:1.6}
+.leaflet-container a{color:#705117}
+.leaflet-control-zoom{border-radius:20px!important;overflow:hidden;border:1px solid #d5d4cb!important;box-shadow:0 4px 14px #443d331c!important}
+.leaflet-control-zoom a{background:#fff;color:var(--sun-ink)}
+.leaflet-control-zoom a:hover{background:#fff4d2}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#fffaf1;color:var(--sun-ink)}
+.leaflet-popup-content-wrapper{border-radius:24px}
+.leaflet-popup-content{color:var(--sun-ink)}
+.leaflet-control-attribution{background:#ffffffeb!important;color:#595b53;margin:0 12px 8px 8px!important;padding:3px 10px!important;border-radius:12px;max-width:calc(100% - 20px);overflow-wrap:anywhere;white-space:normal}
+.leaflet-control-attribution a{color:#705117}
+.marker{background:var(--gold);color:#40320e;border-color:#fff8df;box-shadow:0 0 0 5px #edc74832,0 3px 12px #69511830}
+.vehicle-group>summary{background:#fff4d7;border:1px solid #eddfb7;border-radius:var(--sun-radius);padding:12px;gap:10px;color:var(--sun-ink)}
+.vehicle-group .group-count{color:#736747}
+.vehicle-group + .vehicle-group{margin-top:12px}
+.vehicle-group[open]>.group-rows{padding-top:2px}
+.vehicle{margin-top:10px;padding:14px 12px;border:1px solid #eee6d6;border-radius:var(--sun-radius);background:#fff;gap:11px}
+.vehicle:has(.vehicle-name:focus-visible){background:#fff8e4}
+.symbol{background:#fff0bf;color:#40320e;border-radius:50%;width:36px;height:36px}
+.vehicle-name{color:var(--sun-ink);font-weight:650}
+.vehicle-name:not(:disabled){text-decoration-color:#c49c2b}
+.vehicle .status{color:var(--muted)}
+.vehicle .status.good,.good{color:#326843}
+.vehicle .status.warn,.warn{color:#885b18}
+.vehicle-details{color:var(--muted)}
+.vehicle-details .route-line{color:var(--sun-ink)}
+.alert{border-color:#d6ad37;background:#fff3cb;color:#573e0b;border-radius:22px;box-shadow:0 5px 18px #72581124}
+#alert{bottom:55px}
+footer{color:var(--muted);margin-top:26px}
+footer>details,.faq{border:1px solid var(--line);border-radius:var(--sun-radius);background:#ffffffa8;padding:8px 20px;margin-top:14px}
+footer summary{color:#71531a}
+.faq>details{border-top:1px solid #eee4d0}
+.faq h2{padding:12px 0}
+footer p{line-height:1.7}
+#openReportPrivacy{background:#fff;color:#6e5018;border:1px solid var(--line)}
+:is(#reportDialog,#privacyDialog){border:1px solid #ddd2bb;border-radius:var(--sun-radius);background:#fffdf7;color:var(--sun-ink);box-shadow:0 24px 90px #3f351c38}
+:is(#reportDialog,#privacyDialog)::backdrop{background:#303e4d60;backdrop-filter:blur(4px)}
+:is(#reportDialog,#privacyDialog) .report-inner{padding:25px}
+:is(#reportDialog,#privacyDialog) .report-heading h2{color:var(--sun-ink);font-weight:650}
+:is(#reportDialog,#privacyDialog) :is(#closeReport,#closePrivacy){background:#fff;color:var(--sun-ink);border:1px solid var(--line);border-radius:var(--sun-radius)}
+:is(#reportDialog,#privacyDialog) .report-notice{background:#fff3cb;color:#574015;border-left-color:#d7ad35;border-radius:22px;padding:14px 16px}
+:is(#reportDialog,#privacyDialog) input:not([type=checkbox]),:is(#reportDialog,#privacyDialog) textarea{background:#fff;color:var(--sun-ink);border:1px solid #bcb3a1;border-radius:var(--sun-radius);padding:11px 15px}
+:is(#reportDialog,#privacyDialog) input[type=checkbox]{accent-color:#927017}
+:is(#reportDialog,#privacyDialog) input::placeholder,:is(#reportDialog,#privacyDialog) textarea::placeholder{color:#736c61;opacity:1}
+:is(#reportDialog,#privacyDialog) .report-details{border-radius:var(--sun-radius);background:#fffaf0;border-color:var(--line);padding:10px 16px}
+:is(#reportDialog,#privacyDialog) summary{color:#77530d}
+:is(#reportDialog,#privacyDialog) .report-hint,:is(#reportDialog,#privacyDialog) .report-example figcaption{color:var(--muted)}
+:is(#reportDialog,#privacyDialog) #send{background:var(--gold);color:#40320e;border:1px solid #e7bd37;border-radius:var(--sun-radius)}
+:is(#reportDialog,#privacyDialog) #result{border-radius:22px;background:#f0ede4;color:var(--sun-ink);border:1px solid #e5dfd1}
+:is(#reportDialog,#privacyDialog) #result[data-kind=error]{background:#fff0eb;color:#863b29;border-color:#efc9bb}
+:is(#reportDialog,#privacyDialog) #result[data-kind=ok]{background:#eaf3e9;color:#2d5a39;border-color:#caddc9}
+:is(#reportDialog,#privacyDialog) :is(input,textarea,summary):focus-visible{outline:3px solid var(--sun-focus);outline-offset:3px}
+:is(#reportDialog,#privacyDialog) .report-privacy p{line-height:1.7}
+:is(#reportDialog,#privacyDialog) .report-privacy h3{color:#67501e;margin-top:20px}
+@media(min-width:1050px){
+ header{padding-right:245px;min-height:136px}
+ .toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:22px;flex-wrap:wrap}
+ .primary-actions{display:flex;flex-wrap:wrap;max-width:none}
+ .primary-actions button{width:auto;min-width:145px}
+ .primary-actions #openReport{position:absolute;top:82px;right:32px;width:220px;min-height:52px}
+ .signal-settings{flex:1;min-width:360px;max-width:550px;padding:0;border:0;background:transparent}
+ .layout{display:block;position:relative}
+ .layout>.panel:first-child{padding:24px}
+ #mapFrame{padding-right:352px;overflow:hidden}
+ #map{border-radius:var(--sun-radius);height:620px}
+ #alert{right:364px}
+ .layout>.panel:last-child{position:absolute;right:24px;width:320px;padding:18px;border:1px solid #e9e1d3;box-shadow:0 12px 28px #604b2026;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d6c6a4 transparent}
+ .layout>.panel:last-child>h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:1.3rem}
+ .vehicle-details{height:auto;min-height:2.6em;overflow:visible}
+ .vehicle .status{height:auto;min-height:2.6em;overflow:visible}
+}
+@media(min-width:761px) and (max-width:1049px){
+ .layout{grid-template-columns:minmax(0,1fr) 310px;gap:16px}
+ .panel{padding:18px}
+ #map{height:570px}
+ .primary-actions button{padding:11px 10px}
+ .layout>.panel:last-child{max-height:680px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d6c6a4 transparent}
+}
+@media(max-width:760px){
+ body>main{width:calc(100% - 20px);margin:10px auto;padding:20px 14px;border-radius:var(--sun-radius)}
+ header{margin-bottom:22px;padding:0;min-height:0}
+ h1{font-size:clamp(1.9rem,7vw,2.65rem);line-height:1.2}
+ header>.eyebrow{font-size:.68rem;letter-spacing:.1em}
+ header>p{font-size:.95rem;line-height:1.6}
+ .primary-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .primary-actions button{font-size:.92rem;padding:11px 10px;min-height:52px;line-height:1.35}
+ .primary-actions #openReport{position:static;width:auto}
+ .signal-settings{padding:16px 14px;gap:12px 9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .signal-settings label{font-size:.8rem}
+ .signal-settings select,.signal-settings input{font-size:1rem;padding:10px 12px}
+ .signal-settings:has(.custom-radius[hidden]) .radius-control{grid-column:span 2}
+ #status{font-size:.86rem;min-height:3em;margin:8px 0 12px}
+ .layout{display:grid;grid-template-columns:1fr;gap:20px}
+ .panel{padding:16px 12px}
+ #mapFrame{padding:0}
+ #map{height:45svh;min-height:300px;max-height:480px;border-radius:var(--sun-radius)}
+ #alert{left:8px;right:8px;bottom:55px;border-radius:20px}
+ .layout>.panel:last-child{position:static;width:auto;max-height:none;overflow:visible;padding:18px 12px}
+ .panel>h2{font-size:1.05rem}
+ .vehicle{padding:13px 10px;gap:9px;margin-top:9px;border-radius:var(--sun-radius)}
+ .vehicle-details{height:auto;min-height:2.6em;overflow:visible}
+ .vehicle .status{height:auto;min-height:0;overflow:visible}
+ footer>details,.faq{padding:6px 14px;border-radius:var(--sun-radius)}
+ footer summary{line-height:1.5}
+ :is(#reportDialog,#privacyDialog) .report-inner{padding:20px 16px}
+ :is(#reportDialog,#privacyDialog) .report-heading{align-items:flex-start;gap:10px}
+ :is(#reportDialog,#privacyDialog) .report-heading h2{font-size:1.16rem;line-height:1.4;overflow-wrap:anywhere}
+ :is(#reportDialog,#privacyDialog) :is(#closeReport,#closePrivacy){font-size:.9rem;padding:9px 13px}
+ :is(#reportDialog,#privacyDialog) .report-details{padding:10px 14px}
+ :is(#reportDialog,#privacyDialog) .report-notice{padding:12px 14px}
+ :is(#reportDialog,#privacyDialog) .report-fields{grid-template-columns:1fr}
+ :is(#reportDialog,#privacyDialog) .report-wide{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ :is(#reportDialog,#privacyDialog)::backdrop{backdrop-filter:none}
+}
+@media print{
+ body>main{box-shadow:none;background:#fff}
+ #mapFrame{padding:0}
+ .layout>.panel:last-child{position:static;width:auto;max-height:none}
+}
+/* Teljes szélességű térkép mobilon. */
+@media(min-width:1050px){
+ .layout>.panel:last-child{top:25px;bottom:25px}
+}
+@media(max-width:760px),(max-width:1049px) and (max-height:500px){
+ :root{--mobile-left:max(16px,env(safe-area-inset-left,0px));--mobile-right:max(16px,env(safe-area-inset-right,0px))}
+ body>main{width:100%;max-width:none;margin:0;padding:calc(20px + env(safe-area-inset-top,0px)) 0 calc(24px + env(safe-area-inset-bottom,0px));border:0;border-radius:0;box-shadow:none}
+ header{margin:0 var(--mobile-right) 22px var(--mobile-left);padding:0;min-height:0}
+ h1{font-size:clamp(1.9rem,7vw,2.65rem);line-height:1.2}
+ .toolbar{display:grid;gap:16px;margin:0 var(--mobile-right) 12px var(--mobile-left)}
+ .primary-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-width:none}
+ .primary-actions button{width:100%;min-width:0;font-size:.92rem;padding:11px 10px;min-height:52px;line-height:1.35}
+ .primary-actions #gps{grid-column:auto}
+ .primary-actions #openReport{position:static;width:auto}
+ .signal-settings{display:grid;min-width:0;max-width:none;padding:16px 14px;gap:12px 9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .signal-settings .mode-control{grid-column:1/-1}
+ .signal-settings label{font-size:.8rem}
+ .signal-settings select,.signal-settings input{font-size:1rem;padding:10px 12px}
+ .signal-settings:has(.custom-radius[hidden]) .radius-control{grid-column:span 2}
+ #status{font-size:.86rem;min-height:3em;margin:8px var(--mobile-right) 12px var(--mobile-left)}
+ .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+ .layout>.map-panel{margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+ #mapFrame{padding:0;border-radius:0;overflow:hidden}
+ #map{width:100%;height:55vh;height:55svh;min-height:300px;max-height:520px;border-radius:0}
+ #map .leaflet-left .leaflet-control{margin-left:max(10px,calc(env(safe-area-inset-left,0px) + 8px))}
+ #map .leaflet-control-attribution{margin-right:max(12px,calc(env(safe-area-inset-right,0px) + 8px))!important}
+ #alert{left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));right:max(8px,calc(env(safe-area-inset-right,0px) + 8px));bottom:55px;max-height:42%;border-radius:20px}
+ .layout>.panel:last-child{position:static;top:auto;bottom:auto;right:auto;width:auto;margin:0 var(--mobile-right) 0 var(--mobile-left);max-height:none;overflow:visible;padding:18px 12px}
+ .vehicle-details{height:auto;min-height:2.6em;overflow:visible}
+ .vehicle .status{height:auto;min-height:0;overflow:visible}
+ footer{margin:26px var(--mobile-right) 0 var(--mobile-left)}
+ :is(#reportDialog,#privacyDialog){max-width:calc(100% - var(--mobile-left) - var(--mobile-right))}
+}
+@media(min-width:761px) and (max-width:1049px) and (max-height:500px){
+ #map{height:70vh;height:70svh;min-height:220px;max-height:380px}
+}
+</style>
+
+
+
+</head><body><main><header><div class="eyebrow">BUDAPEST • ADVENT 2026</div><h1>Fényvillamos-figyelő</h1><p class="muted">Kövesd Budapest ünnepi járműveit valós idejű helyzetadatok alapján! Keresd őket egyedi pályaszám és rendszám szerint az élő térképen.</p></header><div class="toolbar"><div class="primary-actions"><button id="refresh">Frissítés indítása</button><button class="stop" id="stop" disabled>Leállítás</button><button class="secondary" id="gps">Saját helyzet</button><button type="button" id="openReport">Fényjárat beküldése</button></div><div class="signal-settings"><div class="signal-control mode-control"><label for="signalMode">Közelségi jelzés</label><select id="signalMode"><option value="off">Kikapcsolva</option><option value="visual">Vizuális jelzés + rezgés</option><option value="sound">Vizuális jelzés + rezgés + hang</option></select></div><div class="signal-control radius-control"><label for="radius">Jelzési távolság</label><select id="radius" disabled><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="custom">Egyéni</option></select></div><div id="customRadiusWrap" class="custom-radius" hidden><label for="customRadius">Távolság (m)</label><input id="customRadius" type="number" min="100" max="10000" step="1" value="1500" inputmode="numeric"></div><div id="signalstatus" class="muted"><span id="signalMessage" role="status"></span><button type="button" id="retrySound" hidden>Hang engedélyezése</button></div><p id="gpsstatus" class="muted" role="status"></p></div></div><p id="status" role="status" class="muted">Az élő követés indítása…</p><div class="layout"><section class="panel map-panel" aria-label="Fényjáratok térképe"><div style="padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px"><strong>Útvonalteszt</strong><label><input id="seasonRouteToggle" type="checkbox" checked disabled> <span style="color:#b37d00">━</span> Lehetséges útvonalak</label><label><input id="activeRouteToggle" type="checkbox" checked disabled> <span style="color:#087eae">━</span> Jelenleg közlekedő járatok</label><small id="routeTestStatus" role="status" style="flex-basis:100%">Útvonaladatok betöltése…</small><label id="routeFileLabel" hidden>Helyi útvonaladatok: <input type="file" id="routeFile" accept=".json,application/json"></label></div><div id="mapFrame"><div id="map"><div id="mapFallback">A térkép betöltéséhez internetkapcsolat szükséges.</div></div><div id="alert" class="alert" role="alert" hidden></div></div></section><section class="panel"><h2>Fényjáratok <span id="count" class="muted"></span></h2><div id="list"></div></section></div><footer><details><summary>Az alkalmazásról</summary><p>Adatforrás: <a href="https://bkk.hu/utazasi-informaciok/kozossegi-kozlekedes/unnepi-jaratok/" target="_blank" rel="noopener noreferrer">BKK – Ünnepi fényjáratok</a>; <a href="https://opendata.bkk.hu/data-sources" target="_blank" rel="noopener noreferrer">BKK Zrt. – BKK OpenData</a> (feldolgozott adatok, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>); <a href="https://mavplusz.hu/" target="_blank" rel="noopener noreferrer">MÁVPlusz – járműpozíciók</a>; <a href="https://jbb.ghsq.de/" target="_blank" rel="noopener noreferrer">MÁV GTFS-RT (jbb.ghsq.de, vasúti és autóbuszos adatok; Fény-Szili, Credo)</a>; <a href="https://blog.menetrend.app/2026/11/27/fenyvillamosok-unnepi-jaratok-2026-ban/" target="_blank" rel="noopener noreferrer">menetrend.app – ünnepi járatok áttekintése</a>. Nem hivatalos alkalmazás. Térkép: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap közreműködők</a>. A Budapest nézet illesztéséhez használt határvonal: <a href="https://github.com/integralvision/geo-data-hungary" target="_blank" rel="noopener noreferrer">integralvision / geo-data-hungary</a> (OpenStreetMap, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>; változatlan geometria).</p><p>Bekapcsolt frissítés mellett az alkalmazás körülbelül 10 másodpercenként próbál új adatokat kérni; a két külön MÁV GTFS-RT forrást percenként, független lekérésekkel. Folyamatban lévő lekérés vagy a böngésző korlátozása miatt a frissítés késhet. A helymeghatározással kapott koordinátáidat az alkalmazás a böngészőben használja a távolságok kiszámításához, saját kiszolgálójára nem küldi el. Az OpenStreetMap térképszolgáltatójához a térképrészletek betöltésekor hálózati kérés érkezik; ennek része az IP-címed és a kért térképrészlet azonosítója. A megtekintett terület ebből megállapítható. Részletek: <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener noreferrer">OpenStreetMap adatvédelem</a>. A közelségi jelzés a megnyitott, aktív oldalon működik, légvonalban számolva; háttérben vagy lezárt képernyőn nem megbízható. A közelségi jelzés módja és távolsága külön választható. Rezgés csak az azt támogató eszközökön működik. A hang engedélyezéséhez szükség lehet külön érintésre. Az egyéni jelzési távolság 100–10 000 m. Az alkalmazás nem garantálja a jármű tényleges érkezését.</p><p><strong>Az alkalmazás célja és korlátai</strong></p><p>A Fényvillamos-figyelő független, nem hivatalos alkalmazás, amely kizárólag az ünnepi fényjáratok megfigyelését és megtalálását kívánja elősegíteni. Nem szolgál utazástervezésre, és nem helyettesíti a BKK hivatalos menetrendjét, utastájékoztatását vagy a BudapestGO alkalmazást.</p><p>A megjelenített helyzetadatok késhetnek, pontatlanok vagy hiányosak lehetnek. Az alkalmazás nem garantálja a járművek érkezését, közlekedését, illetve díszkivilágításuk működését. Utazás előtt ellenőrizd a járat aktuális közlekedését a BKK hivatalos felületein, és számolj azzal, hogy a térképen látható pozíció eltérhet a tényleges helyzettől.</p></details>
+<section class="faq" aria-labelledby="faq-heading">
+<h2 id="faq-heading">Gyakori kérdések a fényjáratokról</h2>
+<details><summary>Hol jár most a fényvillamos, a Mikulástroli és a Mikulásbusz Budapesten?</summary><p>A Fényvillamos-figyelő külön tartja nyilván az ismert ünnepi járműveket, köztük a három Tátrát és a fogaskerekű két kocsiját. A térképen a működő adatforrások legfeljebb kétperces, nem becsült helyzetadatai láthatók; a külön MÁV GTFS-RT adatkapcsolattal követett járműveknél legfeljebb ötperces adatok, három perc után külön jelzéssel. A friss pozíció nélküli járművek a listában maradnak. Ha egy járműhöz érkezik helyzetadat, a listában a nevére kattintva megmutathatod a térképen. A haladási irányt nyíl jelzi, ha azt az adatforrás megadja.</p></details>
+<details><summary>Mely fényjáratokat lehet követni?</summary><p>A nyilvántartásban a budapesti fényvillamosok egyedi kocsijai, a Mikulásbusz, a Mikulástroli / Fénytroli, a Fényfogas motor- és vezérlőkocsija, valamint a Budapestet érintő ismert MÁV-fényjárművek szerepelnek. A BKV Fényhajó és a Gyermekvasút Fényvonata jelenleg menetrendi hivatkozással szerepel; ezekhez még nincs igazolt élő adatkapcsolat. Csak az elérhető helyzetadattal rendelkező járművek jelennek meg a térképen. A hiányzó pozíció önmagában nem jelenti azt, hogy a jármű nem közlekedik.</p></details>
+<details><summary>Valós idejű a fényvillamosok követése?</summary><p>Az alkalmazás valós idejű járműkövetési adatokból dolgozik, és körülbelül 10 másodpercenként kér új adatokat. A térképen legfeljebb kétperces helyzetadatok jelennek meg, kivéve a külön MÁV GTFS-RT járműveket (legfeljebb öt perc, három perc után jelzéssel). A pozíciók nem menetrend alapján becsült helyzetek, de az adatforrás késése vagy kimaradása miatt eltérhetnek a járművek pillanatnyi helyzetétől.</p></details>
+<details><summary>Milyen gyakran frissülnek a helyzetadatok?</summary><p>Bekapcsolt frissítés mellett az alkalmazás körülbelül 10 másodpercenként próbál új adatokat kérni. Ha egy lekérés még folyamatban van, vagy a böngésző korlátozza az oldalt, a frissítés késhet. Ez a lekérési ütem nem a járműpozíció mérésének gyakorisága: a megjelenített helyzetadatok késhetnek, pontatlanok vagy hiányosak lehetnek. Az alkalmazás a jármű díszkivilágításának működését sem igazolja.</p></details>
+<details><summary>Hogyan működik a közelségi jelzés?</summary><p>Kapcsold be a saját helyzetet, válaszd ki a jelzés módját és távolságát, és hagyd futni az adatfrissítést. Az alkalmazás légvonalban számol, és a megnyitott, aktív oldalon ad vizuális jelzést, támogatott eszközön rezgést, illetve engedélyezett hangot. Háttérben vagy lezárt képernyőn a jelzés nem megbízható; a jármű érkezését nem garantálja.</p></details>
+<details><summary>Hol találom a fényjáratok hivatalos menetrendjét?</summary><p>Az aktuális közlekedési rendről a <a href="https://bkk.hu/utazasi-informaciok/kozossegi-kozlekedes/unnepi-jaratok/" target="_blank" rel="noopener noreferrer">BKK ünnepi fényjáratokról szóló oldala</a> és a BudapestGO ad tájékoztatást. A Fényvillamos-figyelő független, nem hivatalos alkalmazás, nem szolgál utazástervezésre, és nem helyettesíti a BKK hivatalos menetrendjét vagy utastájékoztatását.</p></details>
+</section>
+<p><button type="button" class="secondary" id="openReportPrivacy">Adatkezelés – fényjáratok beküldése</button></p></footer></main><dialog id="reportDialog" aria-labelledby="reportHeading"><div class="report-inner">
+<div class="report-heading"><h2 id="reportHeading">Fényjárat beküldése</h2><button type="button" id="closeReport" aria-label="Beküldőablak bezárása">Bezárás</button></div>
+<p class="report-notice"><strong>Javasolj egy, a térképről hiányzó fényjáratot!</strong> Küldj róla fényképet és járműazonosítót. A beküldést az üzemeltető ellenőrzi; a fénykép nem jelenik meg nyilvánosan. Csak felismerhető személyek nélküli képet küldj.</p>
+<p>A beküldés nem adja hozzá automatikusan a járművet a követett járművekhez. Az üzemeltető ellenőrzi a javaslatot; a térképes megjelenítéshez elérhető, friss helyzetadat is szükséges.</p>
+<p>Kérjük, csak olyan budapesti feldíszített járműről küldj be fényképet, amely az észleléskor nem látható a frissített térképen. Ez a felület nem fotógaléria.</p>
+<details class="report-details"><summary>Mintakép – milyen fényképet várunk?</summary><figure class="report-example"><img loading="lazy" width="720" height="900" src="fenyjarat-mintakep.jpg" alt="Budapesti fényvillamost szemléltető generált kép: a díszfények és az elöl található pályaszám jól láthatók."><figcaption>A díszkivilágítás és a pályaszám legyen jól olvasható (busznál rendszám, hajónál hajónév). <strong>MI-vel generált szemléltető illusztráció, nem valós észlelés.</strong> Beküldéshez saját, valós fényképet használj; ne legyen rajta felismerhető személy.</figcaption></figure></details>
+<p id="host-warning" class="report-notice" hidden>Élő beküldés csak a havassy.github.io webhelyről lehetséges. Helyben a képfeldolgozás kipróbálható.</p>
+<form id="report"><div class="report-fields">
+<div class="report-wide"><label for="vehicle">Pályaszám, rendszám vagy hajónév *</label><input id="vehicle" required maxlength="60" placeholder="Pl. 2202" autocomplete="off" autofocus></div>
+<div><label for="route">Járatszám (opcionális)</label><input id="route" maxlength="40" placeholder="Pl. 19" autocomplete="off"></div>
+<div><label for="observedAt">Észlelés ideje (opcionális)</label><input id="observedAt" type="datetime-local"></div>
+<div class="report-wide"><label for="location">Észlelés helye (opcionális)</label><input id="location" maxlength="200" placeholder="Utca, megálló vagy tér" autocomplete="off"></div>
+<div class="report-wide"><label for="photo">Fénykép *</label><input id="photo" type="file" accept="image/*" required><p class="report-hint">A képen látszódjon a díszkivilágítás és a jármű azonosítója. Ne legyen rajta felismerhető személy.</p><img id="preview" alt="A beküldendő, átkódolt fénykép előnézete" hidden><p id="photoInfo" class="report-hint" role="status">Nincs kiválasztott fénykép.</p></div>
+<div class="report-wide"><label for="comment">Megjegyzés (opcionális)</label><textarea id="comment" maxlength="1000" placeholder="Egyéb, az azonosítást segítő információ"></textarea></div></div>
+<p><button type="button" class="secondary" id="openFormPrivacy" aria-haspopup="dialog">Adatkezelési tájékoztató</button></p>
+<label class="report-check"><input type="checkbox" id="mapAck" required><span>Ellenőriztem, hogy a javasolt jármű nem jelenik meg a frissített térképen.</span></label>
+<label class="report-check"><input type="checkbox" id="ack" required><span>Megismertem az adatkezelési tájékoztatót, és csak felismerhető személyek nélküli fényképet küldök.</span></label>
+<div id="challenge" aria-label="Robotellenőrzés"></div><p id="securityInfo" class="report-hint" role="status">A robotellenőrzés betöltése…</p><button type="button" class="secondary" id="retry" hidden>Robotellenőrzés újraindítása</button>
+<button type="submit" id="send" disabled>Beküldés</button><div class="status" id="result" role="status" aria-live="polite">Válassz fényképet, és töltsd ki a járműazonosítót.</div></form>
+</div></dialog><dialog id="privacyDialog" aria-labelledby="privacyHeading"><div class="report-inner">
+<div class="report-heading"><h2 id="privacyHeading" tabindex="-1">Adatkezelés – fényjáratok beküldése</h2><button type="button" id="closePrivacy" aria-label="Adatkezelési tájékoztató bezárása">Bezárás</button></div>
+<div class="report-privacy" id="reportPrivacy">
+<p><strong>Adatkezelő:</strong> Havassy András, magánszemély. Kapcsolat: <a href="mailto:fenyvillamos.figyelo@gmail.com">fenyvillamos.figyelo@gmail.com</a>.</p>
+<h3>Cél és adatok</h3><p>A beküldések célja a budapesti feldíszített járművek azonosítása és követhetőségük ellenőrzése. A fényképek kizárólag ezt a célt szolgálják, nyilvánosan nem jelennek meg. A beküldés önkéntes, regisztrációt, nevet és e-mail-címet nem kérünk. A járműazonosító és a fénykép megadása szükséges a beküldéshez; a járat, az észlelés helye, ideje és a megjegyzés opcionális. A beérkezés időpontját a levél tartalmazza. A megjegyzésben ne adj meg személyes adatot; felismerhető személyt ábrázoló képet ne küldj.</p>
+<p><strong>A böngésző a fényképet JPEG-ként újrakódolja; szükség esetén kicsinyíti, legfeljebb 1600 képpontos hosszabb oldalig. A feldolgozott kép nem tartalmazza az eredeti EXIF-metaadatokat.</strong> A feldolgozás a böngészőben történik, az eredeti képfájlt és fájlnevét nem továbbítjuk. A beküldő űrlap nem kér készülék-GPS-koordinátát, és a térképhez engedélyezett helymeghatározás adatait nem csatolja a beküldéshez. Az átkódolás a képen látható arcokat, feliratokat és más személyes adatokat nem takarja ki.</p>
+<h3>Jogalap</h3><p>A beküldéshez esetlegesen kapcsolódó személyes adatok és a szolgáltatás biztonságához szükséges technikai adatok kezelésének jogalapja a GDPR 6. cikk (1) bekezdés f) pontja szerinti jogos érdek: a feldíszített járművek azonosításának ellenőrzése, a követési adatok pontosságának javítása és a visszaélések megelőzése. A fénykép az azonosítás ellenőrzését szolgálja. A beküldés önkéntes; beküldés nélkül is használhatod a térképet. A beküldő űrlap jelölőnégyzete a tájékoztató megismerését igazolja.</p>
+<h3>Szolgáltatók és adattovábbítás</h3><p>A beküldött adatokat a Cloudflare Workers továbbítja a Google Apps Scriptnek, amely e-mailt küld az üzemeltetőnek a feldolgozott fényképpel; a levél a Google Gmail postafiókjába érkezik. A beküldés tartalmához az üzemeltető és a továbbítást, illetve tárolást végző szolgáltatók férhetnek hozzá. A Cloudflare Turnstile robotvédelmi ellenőrzése technikai jeleket, például IP-címet és böngészőjellemzőket dolgozhat fel. A Cloudflare a robotfelismerés fejlesztéséhez e jelek tekintetében önálló adatkezelőként is eljár a saját tájékoztatója szerint.</p>
+<p>A hibakereséshez véletlen kérésazonosítót, feldolgozási lépést, eredményt, válaszkódot és időtartamot naplózunk. Az alkalmazás saját diagnosztikai naplója nem tartalmazza a beküldött szöveget, fényképet vagy robotellenőrző tokent. A szolgáltatók ettől külön technikai kérésnaplókat is kezelhetnek, amelyekben például IP-cím és böngészőadat szerepelhet.</p>
+<p>A szolgáltatások használata során az EGT-n kívül, így az Egyesült Államokban is történhet adatkezelés. A Cloudflare és a Google tájékoztatói szerint az érintett amerikai szervezeteik az EU–USA adatvédelmi keretrendszerre (Data Privacy Framework) támaszkodnak; más adattovábbításoknál általános adatvédelmi kikötéseket (SCC) is alkalmazhatnak. Az alkalmazott garanciákról és azok megismeréséről az alábbi szolgáltatói tájékoztatók adnak részletes információt.</p>
+<p><a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">Turnstile adatvédelmi tájékoztató</a> · <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare adatvédelem és adattovábbítás</a> · <a href="https://policies.google.com/privacy?hl=hu" target="_blank" rel="noopener noreferrer">Google adatvédelem</a> · <a href="https://policies.google.com/privacy/frameworks?hl=hu" target="_blank" rel="noopener noreferrer">Google adattovábbítási garanciák</a>.</p>
+<h3>Megőrzés</h3><p>A beküldött adatokat és fényképeket a feldolgozásuk után, de legkésőbb a beérkezéstől számított 30 napon belül töröljük az általunk kezelt postafiókokból és az esetleges helyi másolatokból. A törlés kézi; a weboldal ezt nem végzi el automatikusan. A postafiókban a végleges törlést is elvégezzük, és az esetleges helyi másolatokat is töröljük. Ez az üzemeltető által elérhető példányok törlését jelenti.</p><p>A Cloudflare Workers Logs-ban tárolt hibakeresési és kérésnaplók dokumentált felső megőrzési korlátja <a href="https://developers.cloudflare.com/workers/observability/logs/workers-logs/#limits" target="_blank" rel="noopener noreferrer">a Cloudflare tájékoztatója szerint 7 nap</a>. A szolgáltatók egyéb technikai adatainak és saját rendszermentéseinek megőrzésére a szolgáltatói szabályok vonatkoznak; ezekre nem terjesztjük ki a beküldött adatokra vállalt 30 napos kézi törlést.</p>
+<h3>Érintetti jogok</h3><p>Ha az üzemeltető rád vonatkozó személyes adatot kezel, kérhetsz tájékoztatást erről és az adataidról másolatot, valamint a pontatlan adatok helyesbítését. A GDPR feltételei mellett kérheted az adatok törlését – például, ha azokra már nincs szükség az adatkezelés céljához –, illetve a kezelés korlátozását, például az adatok pontosságának vitatása esetén.</p><p><strong>A saját helyzeteddel kapcsolatos okból bármikor tiltakozhatsz a jogos érdeken alapuló kezelés ellen.</strong> Tiltakozás esetén a kezelést megszüntetjük, kivéve, ha a folytatását a GDPR szerinti elsőbbséget élvező kényszerítő jogos ok vagy jogi igény indokolja. A megadott e-mail-címen fordulhatsz az adatkezelőhöz. A kérelmedre indokolatlan késedelem nélkül, legkésőbb egy hónapon belül válaszolunk. Szükség esetén, a kérelem összetettsége vagy a kérelmek száma miatt a határidő további legfeljebb két hónappal meghosszabbítható; erről és az okáról az első hónapon belül tájékoztatunk. A név nélküli beküldés azonosításához szükség lehet az észlelés vagy a beküldés idejére és a járműazonosítóra. Automatizált, joghatással járó döntést vagy profilalkotást a beküldés alapján az üzemeltető nem végez. </p><h3>Adatvédelmi panasz és bírósági jogorvoslat</h3><p>Ha úgy ítéled meg, hogy a személyes adataid kezelése sérti az adatvédelmi előírásokat, panaszt tehetsz a <a href="https://www.naih.hu/" target="_blank" rel="noopener noreferrer">Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH)</a>, és a személyes adataid védelmében bírósághoz is fordulhatsz.</p>
+<p><small>A tájékoztató dátuma: 2026. december 3.</small></p>
+</div>
+</div></dialog><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script>
+'use strict';let types=[];const fleetCatalog=new Map(),groupOpen=new Map();const vehicleKind=id=>fleetCatalog.get(id)?.kind||'tram';const $=id=>document.getElementById(id);let rows=[],mavRows=new Map(),mavTimer=null,mavRequests=new Map(),my=null,watch=null,timer=null,active=false,busy=false,generation=0,inside=new Set(),map=null,layer=null,me=null,circle=null,lastCheck=0,autoFit=true,initialMainReady=false,initialMavReady=new Set(),initialFitTimer=null,initialFitGraceElapsed=false,markers=new Map(),soundReady=false,audio=null,soundAttempt=0,soundPending=false,signalError='',customRadius=1500,requestController=null;
+// Budapest közigazgatási határa (GeoJSON, lon/lat), kizárólag a nézet illesztéséhez.
+// integralvision/geo-data-hungary, OSM 1244004; CC BY-SA 3.0; a koordináták változatlanok.
+const BUDAPEST_BOUNDARY=[[[[18.9261659,47.5434524],[18.9294222,47.5448352],[18.9305149,47.5456707],[18.933645,47.546577],[18.9361213,47.5482208],[18.9407267,47.5506917],[18.9402837,47.5519567],[18.9405258,47.5522059],[18.940314,47.5527916],[18.9402572,47.5528543],[18.9386024,47.5532859],[18.9376588,47.5540545],[18.9341564,47.5555161],[18.9377554,47.5578502],[18.9363138,47.5602107],[18.9288431,47.5724407],[18.9376484,47.5749043],[18.9394613,47.5756425],[18.9425905,47.578906],[18.9496287,47.5779797],[18.9537141,47.5779322],[18.9595849,47.5778639],[18.9690263,47.5762426],[18.9776041,47.5739163],[18.9772086,47.5757021],[18.9834911,47.581037],[18.9824111,47.5820588],[18.9833526,47.5836719],[18.9777864,47.5857341],[18.9821667,47.5884901],[18.9830233,47.5890291],[18.9842044,47.5885118],[18.9937839,47.5837297],[18.9969537,47.5859175],[18.9971142,47.5857784],[18.9978638,47.5851558],[18.9979899,47.5850483],[18.9982714,47.5848062],[18.998487,47.5846208],[18.9997168,47.5835635],[19.000804,47.5834814],[19.0048468,47.584176],[19.0093271,47.5854497],[19.0103743,47.5855654],[19.0111381,47.5858723],[19.0129662,47.5864513],[19.0136873,47.5866769],[19.0142452,47.5867175],[19.0150177,47.586949],[19.0158674,47.5866597],[19.0167944,47.5871633],[19.01985,47.5876438],[19.0260212,47.5881532],[19.0320208,47.5874296],[19.0323212,47.5872444],[19.0344669,47.5869376],[19.0345613,47.587337],[19.0341407,47.5882748],[19.0333854,47.5908566],[19.0324155,47.5915569],[19.0328446,47.5922515],[19.031231,47.5961007],[19.0314714,47.5965695],[19.0314856,47.5969036],[19.0314886,47.5969747],[19.0315573,47.5973509],[19.0313169,47.597756],[19.0312225,47.5981728],[19.0311709,47.5988094],[19.0310078,47.5989599],[19.0304328,47.5990988],[19.0301922,47.5991924],[19.0299264,47.5992956],[19.0283299,47.6009335],[19.0270425,47.6025944],[19.0266091,47.6030451],[19.0255234,47.6041743],[19.0252744,47.6046143],[19.029175,47.6060614],[19.0312383,47.6067181],[19.0315353,47.6067725],[19.0319561,47.6068676],[19.03263,47.6069869],[19.0332052,47.6070042],[19.0335743,47.6068306],[19.0342097,47.6068411],[19.0342695,47.6068421],[19.034781,47.6074931],[19.0351691,47.6080045],[19.0357093,47.6083558],[19.036434,47.6084247],[19.036698,47.608639],[19.0372564,47.6089254],[19.0378755,47.6095161],[19.0383207,47.6096029],[19.0393218,47.609815],[19.0402251,47.6098454],[19.0407567,47.6098099],[19.0410877,47.6098591],[19.0414045,47.609815],[19.0417228,47.6098421],[19.0418774,47.6098862],[19.0423063,47.6098918],[19.0440695,47.6098965],[19.0458041,47.6100817],[19.0462771,47.6100942],[19.0536991,47.6090806],[19.0563743,47.6092554],[19.0587233,47.6093307],[19.05884,47.6093384],[19.0609631,47.6094832],[19.0647136,47.608937],[19.0720864,47.6075367],[19.074215,47.607635],[19.0746958,47.6075367],[19.0761462,47.605818],[19.0732032,47.6013075],[19.0718181,47.5975358],[19.0712456,47.5903109],[19.071281,47.5894955],[19.0728391,47.5893222],[19.074573,47.5891294],[19.0766679,47.5918705],[19.0817834,47.5973403],[19.0824294,47.5980291],[19.0885455,47.6045492],[19.0992825,47.6131467],[19.1090625,47.6103547],[19.10726,47.6072472],[19.1086333,47.6058352],[19.1164009,47.6038907],[19.1183149,47.6032599],[19.1224519,47.6005515],[19.1234631,47.599848],[19.1240396,47.5994729],[19.1274307,47.5983234],[19.1279712,47.5979523],[19.1302262,47.5983136],[19.1313276,47.5983269],[19.1358257,47.5990781],[19.138108,47.5998433],[19.1403633,47.5964019],[19.1381136,47.5956473],[19.1538362,47.5849905],[19.1521564,47.5838494],[19.1495553,47.581635],[19.1453539,47.5781448],[19.1515539,47.5739474],[19.157766,47.5762295],[19.1671363,47.569472],[19.1743825,47.5642857],[19.1729316,47.5638193],[19.1680414,47.5622563],[19.1629807,47.5606682],[19.1620039,47.5601554],[19.1616749,47.5598131],[19.1611024,47.5594652],[19.1717512,47.5529982],[19.1807809,47.5482346],[19.1773626,47.5461323],[19.186892,47.5412622],[19.1908195,47.5392613],[19.1913995,47.5396466],[19.1944425,47.5379577],[19.1951187,47.5376012],[19.1954401,47.5378175],[19.1987039,47.5400141],[19.2037671,47.5377108],[19.2049078,47.538098],[19.2093838,47.5403571],[19.2104792,47.5400124],[19.2144051,47.5369648],[19.2211482,47.5327421],[19.2307415,47.5346272],[19.2453787,47.5368905],[19.2509669,47.5300316],[19.257636,47.5220752],[19.2582448,47.5208709],[19.2588069,47.5204905],[19.2606852,47.5164675],[19.2632245,47.5109845],[19.2638164,47.508291],[19.2672678,47.5090385],[19.2705787,47.5090444],[19.2801355,47.510553],[19.2840115,47.5109093],[19.2899291,47.5105654],[19.2912042,47.5106249],[19.2964014,47.5112745],[19.2993144,47.5119117],[19.299449,47.5119546],[19.2995912,47.5120062],[19.2997762,47.5120551],[19.2999264,47.5120687],[19.3000404,47.5120869],[19.3004508,47.5121811],[19.3007848,47.5122689],[19.3010972,47.5123323],[19.3012944,47.5123631],[19.3014486,47.5123867],[19.3030137,47.5127563],[19.3033945,47.5128577],[19.303652,47.5128849],[19.3039068,47.5129066],[19.3042207,47.512961],[19.3065686,47.5134621],[19.3084316,47.5138588],[19.3089525,47.5140394],[19.3096488,47.5141407],[19.3166559,47.5151046],[19.3182506,47.5152981],[19.3186944,47.5154242],[19.3185982,47.5152892],[19.3185644,47.5151471],[19.3186164,47.5149382],[19.3189048,47.5141748],[19.3194562,47.5132348],[19.319954,47.5122837],[19.3200807,47.5121349],[19.3210962,47.5104482],[19.3180998,47.5074913],[19.3142149,47.5030358],[19.3136833,47.4981134],[19.3138939,47.4961141],[19.3139609,47.4954771],[19.3141237,47.4939303],[19.3142178,47.4930363],[19.3181957,47.4891578],[19.3182799,47.4884368],[19.3226598,47.4841869],[19.3260409,47.4816498],[19.3271995,47.4811293],[19.329822,47.4776747],[19.3304894,47.4727846],[19.3304342,47.4700794],[19.331062,47.4674812],[19.3334559,47.4647694],[19.3343168,47.4638563],[19.3349257,47.4632104],[19.3304117,47.4597946],[19.3220233,47.4592146],[19.3210962,47.4591206],[19.3134042,47.4570727],[19.3124656,47.4570006],[19.3062038,47.4564538],[19.3028864,47.457169],[19.3012637,47.457178],[19.3000694,47.4563717],[19.2986818,47.4554351],[19.2983713,47.4552257],[19.2961679,47.4537381],[19.2922812,47.4506398],[19.2889327,47.4469391],[19.2871238,47.4442702],[19.281227,47.4367282],[19.2808994,47.4363091],[19.2657695,47.4382332],[19.261677,47.4301903],[19.260142,47.4271733],[19.2549807,47.4290638],[19.2512715,47.4243343],[19.2471767,47.4192339],[19.2453371,47.4198452],[19.2438936,47.420471],[19.2433514,47.420083],[19.2432367,47.420001],[19.2421423,47.4207514],[19.2419765,47.4211135],[19.2381901,47.4222941],[19.2387183,47.4241156],[19.2365026,47.4260641],[19.2350849,47.4237447],[19.235668,47.4234996],[19.235472,47.423071],[19.2354105,47.4229363],[19.231956,47.4241183],[19.2281469,47.4215845],[19.2174223,47.4127942],[19.2263925,47.4074574],[19.2180345,47.4008998],[19.215672,47.4030796],[19.2149309,47.401284],[19.2137866,47.4003753],[19.2137326,47.4003324],[19.2098748,47.3978955],[19.2086137,47.3971682],[19.2060534,47.3955878],[19.2051631,47.3945817],[19.2029153,47.3914541],[19.202897,47.3914263],[19.2028787,47.3913987],[19.201345,47.3893851],[19.2012205,47.3892587],[19.1989675,47.3854644],[19.1971867,47.382437],[19.194652,47.3779841],[19.1943484,47.3772708],[19.1925759,47.3739835],[19.1879114,47.3692068],[19.1876167,47.3689052],[19.1848065,47.3660911],[19.179723,47.3610728],[19.178084,47.3608452],[19.1690746,47.3595949],[19.1647397,47.3588217],[19.1645332,47.3587849],[19.1610806,47.3581692],[19.1582778,47.3576695],[19.1561584,47.3576384],[19.1507446,47.3567436],[19.1450454,47.3530824],[19.1404776,47.3496899],[19.1336411,47.3560298],[19.128191,47.3598382],[19.1020125,47.3766324],[19.0987845,47.3784546],[19.0982361,47.3787423],[19.1025692,47.3839679],[19.105317,47.3870469],[19.0955192,47.3904351],[19.0939476,47.3910711],[19.0926519,47.3925749],[19.0916094,47.3939208],[19.0875596,47.3988308],[19.0852326,47.401689],[19.0836019,47.4047621],[19.0804003,47.4045238],[19.0785267,47.4043201],[19.0752163,47.4039604],[19.0749611,47.4038212],[19.0737007,47.4031339],[19.0734051,47.4029728],[19.0716715,47.4027173],[19.0706414,47.4024093],[19.0698022,47.4020046],[19.0652606,47.3998139],[19.0607039,47.3976158],[19.0648495,47.3935311],[19.0622317,47.391358],[19.0538546,47.3934149],[19.0516745,47.3889],[19.0510307,47.3872381],[19.0490996,47.3880284],[19.0480267,47.3886792],[19.0451513,47.386442],[19.0438982,47.384931],[19.0421816,47.3856749],[19.0415423,47.3856486],[19.0397011,47.3873427],[19.038242,47.3882027],[19.0301481,47.3852042],[19.0278565,47.3882143],[19.0275864,47.3881144],[19.0238418,47.3867284],[19.0235578,47.3866232],[19.0231352,47.3864667],[19.0230393,47.3865892],[19.0216681,47.3883364],[19.0200201,47.3878889],[19.0189473,47.3900972],[19.0153473,47.3896436],[19.0096583,47.388927],[18.9959665,47.387202],[18.9918975,47.3863718],[18.9882456,47.3855296],[18.9801151,47.3838027],[18.9762979,47.3824776],[18.9725816,47.3807642],[18.9623176,47.3729466],[18.957202,47.3757308],[18.9551678,47.3783348],[18.9538204,47.383083],[18.9540874,47.3831716],[18.9549618,47.3834839],[18.9548971,47.3836247],[18.9543291,47.3848573],[18.9539576,47.3856632],[18.9531675,47.3867918],[18.9526811,47.3879609],[18.9519492,47.3897193],[18.9513741,47.3923108],[18.9514289,47.3927328],[18.951586,47.3939439],[18.9523182,47.3953787],[18.9541702,47.3971989],[18.9574938,47.3980698],[18.962469,47.3993284],[18.9619847,47.4009332],[18.961485,47.4047969],[18.9610758,47.4057479],[18.9606352,47.4068642],[18.9593952,47.4093309],[18.9583366,47.4114368],[18.9583268,47.4114617],[18.9578892,47.4125788],[18.9570264,47.4147807],[18.9571396,47.4158987],[18.9571531,47.4160324],[18.9574482,47.4173741],[18.9572326,47.4188473],[18.966745,47.4249429],[18.96893,47.4260247],[18.972398,47.4277417],[18.9743664,47.4290015],[18.975948,47.429225],[18.9764475,47.4300273],[18.9769734,47.4308724],[18.9774152,47.4318135],[18.9780332,47.4335205],[18.9780767,47.4338175],[18.9783422,47.435628],[18.9786855,47.4369227],[18.9791147,47.4378167],[18.979187,47.439366],[18.9792177,47.4399937],[18.9791231,47.4408645],[18.9790959,47.441037],[18.9789981,47.4413265],[18.9787542,47.4419036],[18.9787713,47.442844],[18.9785654,47.4439354],[18.9780246,47.4451601],[18.9780651,47.4452778],[18.9786681,47.4470527],[18.9787713,47.4473311],[18.9774581,47.4474064],[18.9758703,47.4480043],[18.975417,47.4481991],[18.9714779,47.4499281],[18.9707376,47.4501635],[18.9698967,47.4510975],[18.9774326,47.4550673],[18.9777746,47.4551813],[18.9810547,47.4552124],[18.9818092,47.45783],[18.9826682,47.4607777],[18.9817133,47.4632012],[18.9806796,47.4653507],[18.9800495,47.4666605],[18.9790977,47.4686287],[18.9788475,47.4689042],[18.9787451,47.4690126],[18.9782668,47.4694895],[18.9763159,47.4710563],[18.9723353,47.4744777],[18.9714308,47.4751947],[18.9702773,47.4760738],[18.9702485,47.4762462],[18.9675003,47.479239],[18.9649127,47.4820567],[18.9612328,47.4844907],[18.9549158,47.4864198],[18.9532368,47.4846054],[18.9477351,47.4822852],[18.9460603,47.4835345],[18.9415237,47.4870192],[18.941532,47.4871342],[18.9415409,47.4884518],[18.9409333,47.4888078],[18.9387891,47.4899749],[18.9375278,47.490578],[18.9372937,47.4907215],[18.9362555,47.4912422],[18.9357387,47.4914618],[18.9365107,47.4927133],[18.9366323,47.4928831],[18.9372706,47.4936713],[18.9381539,47.4951466],[18.9390464,47.4965498],[18.9398678,47.497834],[18.9399188,47.4978146],[18.9415353,47.4975377],[18.9443975,47.4970474],[18.9445535,47.4970523],[18.9448944,47.4978325],[18.9447407,47.4980884],[18.9445299,47.4983787],[18.9451743,47.4987383],[18.9453868,47.4991068],[18.9453981,47.4993594],[18.9453785,47.499442],[18.945363,47.4995073],[18.9452744,47.4996744],[18.944851,47.5000693],[18.944648,47.5004889],[18.9443845,47.500766],[18.9438142,47.5011265],[18.9436543,47.5023108],[18.9441258,47.5030145],[18.9441372,47.5032365],[18.9441142,47.5034114],[18.9437305,47.5037452],[18.9432942,47.5039347],[18.9420497,47.5044444],[18.9418966,47.5045112],[18.9418041,47.5045565],[18.9416516,47.5046207],[18.9413891,47.504738],[18.9411167,47.504842],[18.9403408,47.5051064],[18.9394907,47.5053983],[18.9359643,47.5064571],[18.934177,47.5069672],[18.93391,47.5070498],[18.9338392,47.5070796],[18.9347261,47.50846],[18.935428,47.5093544],[18.9357672,47.5096793],[18.9360817,47.510027],[18.9362726,47.5102277],[18.9364624,47.5103845],[18.9367271,47.5106184],[18.9368296,47.5107341],[18.9369085,47.5108402],[18.9370823,47.5110433],[18.9372626,47.5112623],[18.9371746,47.5113142],[18.938002,47.5120231],[18.938389,47.5121494],[18.9382532,47.5124029],[18.9386196,47.5124064],[18.9392149,47.5124052],[18.9394662,47.5124019],[18.9396188,47.5123978],[18.9397336,47.5124029],[18.9415813,47.514758],[18.9428921,47.5171963],[18.943748,47.5174229],[18.9441309,47.5174614],[18.9442225,47.5179792],[18.9436915,47.518301],[18.9430979,47.5186066],[18.9426151,47.5188211],[18.941643,47.5192541],[18.9411606,47.5194467],[18.9405877,47.5197125],[18.9392417,47.5202616],[18.9391243,47.5210168],[18.9353291,47.5226409],[18.9334747,47.5207346],[18.929922,47.5216344],[18.9278392,47.5220984],[18.9269033,47.5222609],[18.9276174,47.5243628],[18.9293087,47.5242418],[18.9303546,47.5246384],[18.9311165,47.5245151],[18.9329082,47.5238196],[18.9333266,47.523298],[18.935328,47.5226433],[18.9348767,47.5308911],[18.934308,47.532204],[18.9348292,47.533587],[18.9343186,47.5356412],[18.9346908,47.5375673],[18.9351762,47.5386352],[18.9353201,47.5397449],[18.9354401,47.5416808],[18.9357517,47.5433397],[18.9356842,47.5433742],[18.9352049,47.5433198],[18.9345261,47.5431365],[18.9337794,47.5430599],[18.9329268,47.5427213],[18.9317772,47.542664],[18.9307516,47.5421605],[18.9297897,47.5418332],[18.9261659,47.5434524]]]];
+function insideRing(lon,lat,ring){
+ let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [xi,yi]=ring[i],[xj,yj]=ring[j];
+  if((yi>lat)!==(yj>lat)&&lon<(xj-xi)*(lat-yi)/(yj-yi)+xi)inside=!inside;
+ }
+ return inside;
+}
+function inBudapest(v){
+ return BUDAPEST_BOUNDARY.some(([outer,...holes])=>insideRing(v.lon,v.lat,outer)&&!holes.some(r=>insideRing(v.lon,v.lat,r)));
+}
+function budapestFitPoints(){
+ return types.map(([id])=>({id,v:preferredVehicle(id)}))
+  .filter(({id,v})=>valid(v)&&(fleetCatalog.get(id)?.provider==='bkk'||v.source==='BKK OpenData'||inBudapest(v)))
+  .map(({v})=>[v.lat,v.lon]);
+}
+function cancelInitialFit(){
+ autoFit=false;
+ if(initialFitTimer!==null){clearTimeout(initialFitTimer);initialFitTimer=null;}
+}
+function fitBudapest(){
+ cancelInitialFit();
+ if(!map)return;
+ const points=budapestFitPoints();
+ const bounds=points.length?points:BUDAPEST_BOUNDARY.flatMap(p=>p[0].map(([lon,lat])=>[lat,lon]));
+ map.fitBounds(bounds,{padding:[46,46],maxZoom:15,animate:false});
+}
+function maybeInitialFit(){
+ if(!autoFit||!active||!map||!initialMainReady)return;
+ if(initialMavReady.size===2||initialFitGraceElapsed){fitBudapest();return;}
+ // A BKK-adatok megjelenítését nem késleltetjük; csak az egyszeri induló illesztés vár.
+ if(initialFitTimer===null)initialFitTimer=setTimeout(()=>{
+  initialFitTimer=null;initialFitGraceElapsed=true;maybeInitialFit();
+ },3000);
+}
+
+if(window.L){$('mapFallback').remove();map=L.map('map').setView([47.498,19.045],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);layer=L.layerGroup().addTo(map);map.on('movestart zoomstart',cancelInitialFit);map.on('moveend',()=>{if(types.length)render();});const reset=L.control({position:'topright'});reset.onAdd=()=>{const b=L.DomUtil.create('button','leaflet-bar');b.type='button';b.textContent='Budapest nézet';b.style.cssText='background:white;color:#40320e;padding:8px 10px;cursor:pointer';L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',fitBudapest);return b;};reset.addTo(map);
+}
+function directionOf(v){return ['BKK OpenData','MÁVPlusz','MÁV GTFS-RT'].includes(v?.source)&&Number.isFinite(v.bearing)&&v.bearing>=0&&v.bearing<360?v.bearing:null;}
+function updateDirection(marker,v){
+ const arrow=marker.getElement()?.querySelector('.marker-direction');if(!arrow)return;
+ const angle=directionOf(v);arrow.hidden=angle===null;
+ if(angle!==null)arrow.style.transform='rotate('+angle+'deg)';
+}
+
+function distance(a,b){const r=Math.PI/180,dlat=(b.lat-a.lat)*r,dlon=(b.lon-a.lon)*r;const h=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlon/2)**2;return 6371000*2*Math.asin(Math.sqrt(Math.min(1,h)));}function fmt(d){return d<1000?Math.round(d)+' m':(d/1000).toLocaleString('hu-HU',{maximumFractionDigits:1})+' km';}function clock(t){return new Date(t*1000).toLocaleTimeString('hu-HU');}function valid(v){if(v?.source==='MÁV GTFS-RT')return v.status==='ok'&&v.isEstimated!==true&&Number.isFinite(v.timestamp)&&Date.now()/1000-v.timestamp>=-30&&Date.now()/1000-v.timestamp<=300&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&v.lat>=45&&v.lat<=49&&v.lon>=16&&v.lon<=23;return v&&v.status==='ok'&&v.isEstimated!==true&&Number.isFinite(v.timestamp)&&Date.now()/1000-v.timestamp>=-30&&Date.now()/1000-v.timestamp<=120&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&v.lat>47.2&&v.lat<47.8&&v.lon>18.7&&v.lon<19.6;}
+// Ellenőrzött BKK viszonylatkódok. Ismeretlen kódnál nincs találgatás.
+const ROUTE_NAMES=Object.freeze({'F0050':'5❆','3KT01':'KT01','3010':'1','3011':'1A','3020':'2','3022':'2B','F3020':'2❆','3030':'3','3040':'4','3046':'4–6','3060':'6','3120':'12','3121':'12A','3140':'14','F3140':'14❆','3170':'17','F3180':'18❆','3190':'19','F3190':'19❆','3230':'23','3240':'24','3280':'28','3281':'28A','3370':'37','3371':'37A','3410':'41','3411':'41','3420':'42','F3425':'42–50❆','F3420':'42❆','3470':'47','F3470':'47❆','3480':'48','3490':'49','F3490':'49❆','3500':'50','F3500':'50❆','3510':'51','3511':'51A','3520':'52','3560':'56','3561':'56A','F3561':'56A❆','3590':'59','3591':'59A','3592':'59B','3600':'60','3610':'61','3620':'62','3621':'62A','F3629':'62A–69❆','3690':'69',"4770":"77","F4772":"77❆","F4762":"76❆","F4752":"75❆","4800":"80","F4720":"72❆","4820":"82","F4820":"82❆","4720":"72","F4802":"80❆","4750":"75","4760":"76"});
+function vehicleDetails(v){
+ const details=document.createElement('div');details.className='vehicle-details';
+ if(!valid(v))return details;
+ const route=Object.hasOwn(ROUTE_NAMES,v.routeId)?ROUTE_NAMES[v.routeId]:(typeof v.routeName==='string'?v.routeName:'');
+ const isBus=vehicleKind(v.id)==='bus';
+ const plate=typeof v.licensePlate==='string'?v.licensePlate.trim().replace(vehicleKind(v.id)==='trolley'?/^T(?=\d+$)/:/^V(?=\d+$)/,'').replace(isBus?/^([A-Z]{3})(\d{3})$/:/$^/,'$1-$2'):'';
+ const dest=typeof v.destination==='string'?v.destination.trim():'';
+ const line=document.createElement('div');line.className='route-line';
+ line.textContent=[route?'Járat: '+route:'',plate?(isBus?'Rendszám: ':'Pályaszám: ')+plate:''].filter(Boolean).join(' · ');
+ const destination=document.createElement('div');destination.textContent=dest?'→ '+dest:'';
+ details.append(line,destination);return details;
+}
+function signalMode(){return $('signalMode').value;}
+function radiusValue(){return signalMode()==='off'?0:($('radius').value==='custom'?customRadius:Number($('radius').value));}
+function focusVehicle(id){const marker=markers.get(id);if(!map||!marker)return;cancelInitialFit();map.setView(marker.getLatLng(),Math.max(map.getZoom(),15));marker.openPopup();if(window.matchMedia('(max-width:760px)').matches)$('map').scrollIntoView({block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+function playTone(){if(!audio||audio.state!=='running')return false;try{const start=audio.currentTime;for(const [offset,freq] of [[0,660],[.23,880]]){const o=audio.createOscillator(),gain=audio.createGain();o.type='sine';o.frequency.value=freq;gain.gain.setValueAtTime(.001,start+offset);gain.gain.exponentialRampToValueAtTime(.16,start+offset+.035);gain.gain.exponentialRampToValueAtTime(.001,start+offset+.19);o.connect(gain);gain.connect(audio.destination);o.start(start+offset);o.stop(start+offset+.2);}return true;}catch{return false;}}
+function signalStatus(){
+ const mode=signalMode();
+ const retry=mode==='sound'&&!soundPending&&(!soundReady||audio?.state!=='running');
+ $('retrySound').hidden=!retry;
+ let message='';
+ if(mode!=='off'){
+  if(mode==='sound'&&retry)message='A hang nem aktív.';
+  else if(!my)message='A jelzéshez kapcsold be a saját helyzetet.';
+  else if(!active)message='Az adatfrissítés leállítva.';
+ }
+ if(signalError)message+=(message?' ':'')+signalError;
+ if($('signalMessage').textContent!==message)$('signalMessage').textContent=message;
+}
+async function enableSound(){
+ const attempt=++soundAttempt;
+ soundPending=true;soundReady=false;signalStatus();
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)throw Error();
+  if(!audio||audio.state==='closed')audio=new Audio();
+  audio.onstatechange=()=>{if(audio.state!=='running')soundReady=false;signalStatus();};
+  await audio.resume();
+  if(attempt!==soundAttempt||signalMode()!=='sound')return;
+  if(audio.state!=='running'||!playTone())throw Error();
+  soundReady=true;
+ }catch{if(attempt===soundAttempt)soundReady=false;}
+ finally{if(attempt===soundAttempt){soundPending=false;signalStatus();}}
+}
+function syncSignalControls(){
+ const off=signalMode()==='off';
+ $('radius').disabled=off;
+ $('customRadius').disabled=off;
+ $('customRadiusWrap').hidden=$('radius').value!=='custom';
+}
+$('signalMode').onchange=()=>{
+ signalError='';soundAttempt++;soundPending=false;soundReady=false;
+ syncSignalControls();inside.clear();
+ if(signalMode()==='sound')enableSound();
+ render();
+};
+$('retrySound').onclick=()=>{if(signalMode()==='sound')enableSound();};
+function applyFleet(fleet){
+ if(!Array.isArray(fleet)||!fleet.length)throw Error('Hiányzó járműnyilvántartás');
+ const ids=new Set(),entries=[];
+ for(const entry of fleet){
+  if(!entry||typeof entry.id!=='string'||!/^[a-z0-9-]+$/.test(entry.id)||ids.has(entry.id)||typeof entry.short!=='string'||!/^[-–\p{L}\d]{1,8}$/u.test(entry.short)||typeof entry.name!=='string'||entry.name.length>160||!['tram','bus','trolley','cog','ship','train'].includes(entry.kind))throw Error('Hibás járműnyilvántartás');
+  ids.add(entry.id);entries.push({id:entry.id,short:entry.short,name:entry.name,kind:entry.kind,provider:entry.provider,infoUrl:typeof entry.infoUrl==='string'&&entry.infoUrl.startsWith('https://')?entry.infoUrl:null,liveSupported:entry.liveSupported!==false});
+ }
+ let changed=false;
+ for(const entry of entries){if(JSON.stringify(fleetCatalog.get(entry.id))!==JSON.stringify(entry)){fleetCatalog.set(entry.id,entry);changed=true;}}
+ if(changed){
+  for(const [kind,group] of listGroups)if(group.shell.tagName==='DETAILS')groupOpen.set(kind,group.shell.open);
+  listGroups.clear();$('list').replaceChildren();types=Array.from(fleetCatalog.values(),v=>[v.id,v.short,v.name,v.kind]);
+ }
+}
+const groupNames={tram:['V','Fényvillamosok'],bus:['B','Fénybuszok'],trolley:['TR','Fénytrolik'],cog:['FOG','Fényfogaskerekűk'],train:['VON','Fényvonatok és HÉV'],ship:['H','Fényhajók']};
+const listGroups=new Map();
+function initListGroups(){
+ if(listGroups.size)return;
+ if(!types.length){$('list').textContent='A járműnyilvántartás betöltése…';return;}
+ $('list').replaceChildren();
+ const counts=new Map();
+ for(const [id] of types){const kind=vehicleKind(id);counts.set(kind,(counts.get(kind)||0)+1);}
+ const groupOrder=['tram','bus','trolley','cog','train','ship'];
+ for(const [kind,total] of [...counts].sort((a,b)=>groupOrder.indexOf(a[0])-groupOrder.indexOf(b[0]))){
+  const multi=total>1, shell=document.createElement(multi?'details':'div');
+  shell.className='vehicle-group';shell.dataset.kind=kind;
+  const content=document.createElement('div');content.className='group-rows';
+  let count=null;
+  if(multi){
+   shell.open=groupOpen.has(kind)?groupOpen.get(kind):!window.matchMedia('(max-width:760px)').matches;
+   const summary=document.createElement('summary');
+   const symbol=document.createElement('span');symbol.className='symbol kind-'+kind;symbol.textContent=(groupNames[kind]||['?','Járművek'])[0];symbol.setAttribute('aria-hidden','true');
+   const label=document.createElement('span');label.className='group-label';
+   const title=document.createElement('strong');title.textContent=(groupNames[kind]||['?','Járművek'])[1];
+   count=document.createElement('span');count.className='group-count';
+   const chevron=document.createElement('span');chevron.className='group-chevron';chevron.setAttribute('aria-hidden','true');
+   label.append(title,count);summary.append(symbol,label,chevron);shell.append(summary);
+  }
+  shell.append(content);$('list').append(shell);
+  listGroups.set(kind,{shell,content,count,total});
+ }
+}
+function prepareListGroups(data){
+ initListGroups();
+ const fragments=new Map();
+ for(const [kind,group] of listGroups){
+  fragments.set(kind,document.createDocumentFragment());
+  if(group.count){const available=data.filter(d=>vehicleKind(d.id)===kind&&valid(d.v)).length;const label=available+'/'+group.total+' pozíció elérhető';if(group.count.textContent!==label)group.count.textContent=label;}
+ }
+ return fragments;
+}
+function preferredVehicle(id){const gtfs=mavRows.get(id),original=rows.find(x=>x.id===id);return valid(gtfs)?gtfs:valid(original)?original:gtfs||original;}
+let routeTestData=null,seasonRoutes=null,activeRoutes=null,routeSignature=null;
+function refreshRouteTest(){if(!map||!routeTestData||!activeRoutes)return;const d=routeTestData, matches=new Map();let missing=0;for(const v of rows){if(!valid(v)||v.source==='MÁV GTFS-RT')continue;const t=d.tripData[String(v.tripId??v.trip_id??'')];if(t&&d.shapeData[t[1]]){matches.set('shape:'+t[1],{geometry:{type:'LineString',coordinates:d.shapeData[t[1]]},exact:true});continue;}const r=d.routeData[String(v.routeId??'')];if(r)matches.set('route:'+v.routeId,{geometry:r.geometry,exact:false});else missing++;}const signature=JSON.stringify([...matches.keys()].sort());if(signature!==routeSignature){activeRoutes.clearLayers();for(const m of matches.values())activeRoutes.addData({type:'Feature',properties:{},geometry:m.geometry});routeSignature=signature;}document.getElementById('routeTestStatus').textContent='BKK GTFS 2026.12.15 · Részleges szezon; Budapest határán túl is láthatók szakaszok. '+(matches.size?'Élő útvonalak: '+matches.size+'.':'Nincs friss, hozzárendelhető útvonal.')+([...matches.values()].some(m=>!m.exact)?' Járatszintű becslés: útvonalváltozatok is látszhatnak.':'')+(missing?' Nem azonosítható BKK-jármű: '+missing+'.':'');}
+function installRouteTest(d){if(!d?.data?.geometry||!d.tripData||!d.shapeData||!d.routeData)throw Error('Érvénytelen adatfájl');if(!map)throw Error('Nincs térkép');routeTestData=d;map.createPane('seasonRoutePane').style.zIndex=410;map.createPane('activeRoutePane').style.zIndex=420;seasonRoutes=L.geoJSON(d.data,{pane:'seasonRoutePane',interactive:false,style:{color:'#d99b00',weight:3,opacity:.75}});activeRoutes=L.geoJSON(null,{pane:'activeRoutePane',interactive:false,style:{color:'#087eae',weight:5,opacity:1}});for(const [id,group] of [['seasonRouteToggle',seasonRoutes],['activeRouteToggle',activeRoutes]]){const el=document.getElementById(id);el.disabled=false;if(el.checked)group.addTo(map);el.addEventListener('change',()=>el.checked?group.addTo(map):map.removeLayer(group));}document.getElementById('routeFileLabel').hidden=true;refreshRouteTest();}
+window.addEventListener('load',async()=>{try{const response=await fetch('./feny-utvonalak-adatok.json');if(!response.ok)throw Error();installRouteTest(await response.json());}catch{document.getElementById('routeTestStatus').textContent='Az útvonaladatfájl még nem érhető el. Helyben is kiválasztható.';document.getElementById('routeFileLabel').hidden=false;document.getElementById('routeFile').addEventListener('change',async e=>{try{installRouteTest(JSON.parse(await e.target.files[0].text()));}catch{document.getElementById('routeTestStatus').textContent='Az útvonaladatfájl nem olvasható.';}});}});
+function render(){refreshRouteTest();const data=types.map(([id,short,name])=>({id,short,name,v:preferredVehicle(id)}));for(const d of data)d.dist=my&&valid(d.v)?distance(my,d.v):Infinity;data.sort((a,b)=>a.dist-b.dist||Number(valid(b.v))-Number(valid(a.v)));$('count').textContent=(rows.length||mavRows.size)?'· '+data.filter(d=>valid(d.v)).length+'/'+types.length+' pozíció':'';const groupFragments=prepareListGroups(data);const visibleIds=new Set();for(const d of data){const div=document.createElement('article');div.className='vehicle';const icon=document.createElement('span');icon.className='symbol kind-'+vehicleKind(d.id);icon.textContent=d.short;const body=document.createElement('div'),name=document.createElement('strong'),nameButton=document.createElement('button');nameButton.type='button';nameButton.className='vehicle-name';nameButton.textContent=d.name;nameButton.disabled=!map||!valid(d.v);nameButton.title=nameButton.disabled?'Nincs megjeleníthető térképes pozíció':'Megmutatás a térképen';nameButton.onclick=()=>focusVehicle(d.id);name.append(nameButton);const info=document.createElement('div');info.className='status';if(valid(d.v)){info.textContent=(Number.isFinite(d.dist)?fmt(d.dist):'Pozíció elérhető')+' · '+clock(d.v.timestamp);if(d.v.source==='MÁV GTFS-RT'){if(map&&!map.getBounds().contains([d.v.lat,d.v.lon]))info.textContent+=' · A térképi nézeten kívül';if(Date.now()/1000-d.v.timestamp>180){info.textContent+=' · Régebbi pozíció';info.classList.add('warn');}else info.classList.add('good');}else info.classList.add('good');if(layer){const xy=[d.v.lat,d.v.lon];visibleIds.add(d.id);let marker=markers.get(d.id);if(marker){const old=marker.getLatLng();if(old.lat!==xy[0]||old.lng!==xy[1])marker.setLatLng(xy);}else{marker=L.marker(xy,{icon:L.divIcon({className:'',html:'<div class="marker-wrap kind-'+vehicleKind(d.id)+'"><span class="marker-direction" hidden aria-hidden="true"><svg viewBox="0 0 68 68"><path d="M25 14 L34 1 L43 14 Z" fill="#ffda79" stroke="#593c0a" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span class="marker">'+d.short+'</span></div>',iconSize:[38,38],iconAnchor:[19,19]})}).bindPopup(()=>{const label=document.createElement('span');label.textContent=d.name;return label;},{autoPan:false}).addTo(layer);markers.set(d.id,marker);}updateDirection(marker,d.v);}}else if(d.v?.status==='unavailable'){info.textContent=d.v.detail||'Jelenleg nincs friss helyzetadat.';}else if(d.v){info.textContent=d.v.detail||'A pozíció nem elérhető.';info.classList.add('warn');}else info.textContent=active?'Jelenleg nincs friss helyzetadat.':'Az adatfrissítés leállítva.';body.append(name,vehicleDetails(d.v),info);const entry=fleetCatalog.get(d.id);if(entry?.infoUrl){const link=document.createElement('a');link.href=entry.infoUrl;link.textContent='Menetrend és tudnivalók';link.target='_blank';link.rel='noopener noreferrer';body.append(link);}div.append(icon,body);groupFragments.get(vehicleKind(d.id)).append(div);}for(const [kind,group] of listGroups)group.content.replaceChildren(groupFragments.get(kind));if(map){for(const [id,marker] of markers){if(!visibleIds.has(id)){layer.removeLayer(marker);markers.delete(id);}}if(my){const xy=[my.lat,my.lon];if(me){const old=me.getLatLng();if(old.lat!==xy[0]||old.lng!==xy[1])me.setLatLng(xy);}else me=L.circleMarker(xy,{radius:8,color:'white',weight:3,fillColor:'#147ddd',fillOpacity:1}).addTo(map).bindTooltip('Saját helyzet');if(radiusValue()){if(circle){const old=circle.getLatLng();if(old.lat!==xy[0]||old.lng!==xy[1])circle.setLatLng(xy);if(circle.getRadius()!==radiusValue())circle.setRadius(radiusValue());}else circle=L.circle(xy,{radius:radiusValue(),color:'#147ddd',fillOpacity:.08}).addTo(map);}else if(circle){map.removeLayer(circle);circle=null;}}else{if(me){map.removeLayer(me);me=null;}if(circle){map.removeLayer(circle);circle=null;}}}checkNear(data);signalStatus();}
+function checkNear(data){let radius=radiusValue();if(!active||!my||!radius||!lastCheck||Date.now()/1000-lastCheck>120){inside.clear();$('alert').hidden=true;return;}let now=new Set(data.filter(d=>d.dist<=radius&&valid(d.v)&&(d.v.source!=='MÁV GTFS-RT'||Date.now()/1000-d.v.timestamp<=180)).map(d=>d.id));const near=data.filter(d=>now.has(d.id));if(near.length){const message='A közeledben: '+near.map(d=>d.name+' ('+fmt(d.dist)+')').join(', ');if($('alert').textContent!==message)$('alert').textContent=message;$('alert').hidden=false;if(near.some(d=>!inside.has(d.id))){if(signalMode()==='sound'&&soundReady)playTone();if(navigator.vibrate)navigator.vibrate([150,70,150]);}}else $('alert').hidden=true;inside=now;}
+
+const mavTargetIds={rail:['mav-szili-431095'],bus:['volan-aoav901','volan-sef384']};
+async function refreshMav(feed){
+ if(!active||mavRequests.has(feed))return;
+ const g=generation,c=new AbortController();mavRequests.set(feed,c);const timeout=setTimeout(()=>c.abort(),20000);
+ try{
+  const response=await fetch('https://fenyvillamos-api.havassyandras.workers.dev/api/mav-positions?feed='+feed+(feed==='bus'?'&extended=1':''),{cache:'no-store',signal:c.signal});
+  if(!response.ok)throw Error();const result=await response.json();const expected=mavTargetIds[feed];
+  if(result.schemaVersion!==2||!Array.isArray(result.vehicles)||result.vehicles.length!==expected.length||!expected.every(id=>result.vehicles.some(v=>v?.id===id&&v.source==='MÁV GTFS-RT')))throw Error();
+  if(g!==generation)return;
+  if(!expected.every(id=>fleetCatalog.has(id)))applyFleet(result.fleet.filter(e=>expected.includes(e.id)));
+  for(const v of result.vehicles)mavRows.set(v.id,v);
+ }catch{if(g===generation){for(const id of mavTargetIds[feed]){const previous=mavRows.get(id);if(!valid(previous))mavRows.set(id,{id,status:'error',source:'MÁV GTFS-RT',detail:'A MÁV GTFS-adatforrás most nem elérhető.'});}}}
+ finally{clearTimeout(timeout);if(g===generation){mavRequests.delete(feed);initialMavReady.add(feed);render();maybeInitialFit();}}
+}
+function refreshAllMav(){refreshMav('rail');refreshMav('bus');}
+
+async function refresh(){if(busy||!active)return;busy=true;const g=generation,controller=new AbortController();requestController=controller;const timeout=setTimeout(()=>controller.abort(),45000);try{const response=await fetch('https://fenyvillamos-api.havassyandras.workers.dev/api/positions?schema=2',{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error();const result=await response.json();if(result.schemaVersion!==2||!Array.isArray(result.vehicles)||!Number.isFinite(result.checked))throw Error();if(g!==generation)return;applyFleet(result.fleet);const ids=new Set();for(const v of result.vehicles){if(!v||!fleetCatalog.has(v.id)||ids.has(v.id))throw Error();ids.add(v.id);}rows=result.vehicles;lastCheck=result.checked;$('status').textContent='Utolsó lekérés: '+clock(lastCheck)+' · lekérési ütem kb. 10 másodperc.'+(result.sources?.bkk==='error'?' · A BKK adatforrás most nem elérhető.':'')+(result.sources?.mav==='error'?' · A MÁVPlusz helyzetadatai most nem elérhetők.':'');}catch{if(g!==generation)return;rows=[];lastCheck=0;$('status').textContent='A járművek helyzetadatait most nem sikerült lekérni; az alkalmazás újra próbálkozik.';}finally{clearTimeout(timeout);if(g===generation){busy=false;requestController=null;initialMainReady=true;render();maybeInitialFit();}}}
+$('refresh').onclick=()=>{if(active)return;if(location.protocol==='file:'){$('status').textContent='A közvetlenül megnyitott HTML nem biztosít élő követést. Az élő követéshez nyisd meg a közzétett HTTPS weboldalt vagy a localhost címet.';return;}active=true;generation++;$('refresh').disabled=true;$('stop').disabled=false;$('status').textContent='A járművek helyzetadatainak lekérése…';refresh();timer=setInterval(()=>{render();refresh();},10000);refreshAllMav();mavTimer=setInterval(refreshAllMav,60000);};$('stop').onclick=()=>{cancelInitialFit();active=false;generation++;requestController?.abort();requestController=null;busy=false;clearInterval(timer);clearInterval(mavTimer);for(const c of mavRequests.values())c.abort();mavRequests.clear();mavRows.clear();rows=[];lastCheck=0;$('refresh').disabled=false;$('stop').disabled=true;$('status').textContent='Automatikus frissítés leállítva.';render();};$('gps').onclick=()=>{if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;my=null;$('gps').textContent='Saját helyzet';$('gpsstatus').textContent='';render();return;}if(!navigator.geolocation||!window.isSecureContext){$('gpsstatus').textContent='A helymeghatározáshoz HTTPS vagy localhost szükséges.';return;}$('gpsstatus').textContent='Helymeghatározás folyamatban…';$('gps').textContent='Helyzet kikapcsolása';let centerOnFix=true;watch=navigator.geolocation.watchPosition(p=>{my={lat:p.coords.latitude,lon:p.coords.longitude};$('gpsstatus').textContent='Saját helyzet · becsült pontosság: ±'+Math.round(p.coords.accuracy)+' m';if(centerOnFix&&map){cancelInitialFit();map.setView([my.lat,my.lon],map.getZoom());centerOnFix=false;}render();},e=>{my=null;$('gpsstatus').textContent='Helymeghatározás sikertelen: '+(e.code===1?'nincs engedély':'nincs elérhető pozíció');render();},{enableHighAccuracy:true,maximumAge:15000,timeout:15000});};$('radius').onchange=()=>{signalError='';syncSignalControls();inside.clear();render();};$('customRadius').onchange=()=>{const n=$('customRadius').valueAsNumber;if(!Number.isInteger(n)||n<100||n>10000){$('customRadius').value=customRadius;signalError='A távolság 100 és 10 000 méter közötti egész szám lehet. Az előző érték marad érvényben.';signalStatus();return;}customRadius=n;signalError='';inside.clear();render();};syncSignalControls();render();$('refresh').click();
+</script>
+<script>
+(()=>{
+'use strict';
+const SITE_KEY='0x4AAAAAAGdJTyvbYWG9VMzF';
+const API='https://fenyvillamos-bekuldes.havassyandras.workers.dev/api/submit';
+const ALLOWED_ORIGIN='https://havassy.github.io';
+const HOST_OK=location.origin===ALLOWED_ORIGIN;
+const MAX_INPUT_BYTES=30*1024*1024, MAX_IMAGE_BYTES=1500000, MAX_BASE64=2000000;
+const $=id=>document.getElementById(id);
+const form=$('report');
+const dialog=$('reportDialog');
+let started=false;
+let photoBase64='',previewUrl='',photoJob=0,processing=false,busy=false,token='',widgetId=null;
+function reportStatus(text,kind='info'){$('result').textContent=text;$('result').dataset.kind=kind;}
+function refreshButton(){$('send').disabled=!HOST_OK||busy||processing||!photoBase64||!token||!form.checkValidity()||!$('vehicle').value.trim();}
+function securityStatus(text,retry=false){$('securityInfo').textContent=text;$('retry').hidden=!retry;}
+function resetChallenge(){token='';refreshButton();if(widgetId!==null&&window.turnstile){try{window.turnstile.reset(widgetId);securityStatus('Új robotellenőrzés folyamatban…');}catch{securityStatus('A robotellenőrzés újraindítása sikertelen. Frissítsd az oldalt.',true);}}}
+function initTurnstile(){if(!HOST_OK)return;if(widgetId!==null)return;try{widgetId=window.turnstile.render('#challenge',{sitekey:SITE_KEY,action:'vehicle_report',theme:'light',language:'hu',size:'flexible','refresh-expired':'manual',callback:t=>{token=t;securityStatus('Robotellenőrzés sikeres.');refreshButton();},'expired-callback':()=>{token='';securityStatus('A robotellenőrzés lejárt. Indítsd újra.',true);refreshButton();},'timeout-callback':()=>{token='';securityStatus('A robotellenőrzés időtúllépése. Indítsd újra.',true);refreshButton();},'error-callback':()=>{token='';securityStatus('Robotellenőrzési hiba. Próbáld újra.',true);refreshButton();},'unsupported-callback':()=>{token='';securityStatus('Ez a böngésző nem támogatja a robotellenőrzést.');refreshButton();}});}catch{securityStatus('A robotellenőrzés nem indult el. Frissítsd az oldalt.');}}
+window.initVehicleReportTurnstile=initTurnstile;
+function loadTurnstile(){if(!HOST_OK){$('host-warning').hidden=false;securityStatus('Helyi előnézet: robotellenőrzés kikapcsolva, a küldés tiltva.');return;}const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=initVehicleReportTurnstile';script.async=true;script.onerror=()=>securityStatus('A Cloudflare robotellenőrzés nem tölthető be. Frissítsd az oldalt.');document.head.append(script);}
+$('retry').addEventListener('click',resetChallenge);
+function clearPreview(){photoBase64='';if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl='';$('preview').removeAttribute('src');$('preview').hidden=true;}
+// A kép tartalma dönt a MIME-adat és a fájlnév helyett.
+function photoError(code,message,retryable=false){
+  const error=new Error(message);
+  error.code=code;
+  error.retryable=retryable;
+  return error;
+}
+function readPhotoBlob(blob,asDataUrl=false){
+  return new Promise((resolve,reject)=>{
+    const failed=()=>reject(photoError('read_error','A képfájl beolvasása sikertelen. Válaszd ki újra a fájlt, vagy töltsd le a készülékre.',true));
+    try{
+      const reader=new FileReader();
+      reader.onload=()=>{
+        if(asDataUrl?typeof reader.result==='string':reader.result instanceof ArrayBuffer)resolve(reader.result);
+        else failed();
+      };
+      reader.onerror=failed;
+      reader.onabort=failed;
+      if(asDataUrl)reader.readAsDataURL(blob);
+      else reader.readAsArrayBuffer(blob);
+    }catch{failed();}
+  });
+}
+async function photoMime(file){
+  const bytes=new Uint8Array(await readPhotoBlob(file.slice(0,16)));
+  if(bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return 'image/jpeg';
+  if(bytes.length>=8&&[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a].every((value,i)=>bytes[i]===value))return 'image/png';
+  const text=(start,end)=>String.fromCharCode(...bytes.slice(start,end));
+  if(bytes.length>=16&&text(0,4)==='RIFF'&&text(8,12)==='WEBP'&&['VP8 ','VP8L','VP8X'].includes(text(12,16)))return 'image/webp';
+  throw photoError('unsupported_format','A fájl tartalma nem JPEG, PNG vagy WebP kép. A fájlnév átírása nem alakítja át a formátumot.');
+}
+function canvasBlob(canvas,quality){
+  return new Promise((resolve,reject)=>{
+    const failed=()=>reject(photoError('encode_error','A kép JPEG-formátumú újrakódolása sikertelen. Próbálj másik képet.'));
+    try{canvas.toBlob(blob=>blob?resolve(blob):failed(),'image/jpeg',quality);}catch{failed();}
+  });
+}
+async function decodeImage(file){
+  if(typeof window.createImageBitmap==='function'){
+    try{return await createImageBitmap(file,{imageOrientation:'from-image'});}catch{}
+  }
+  const src=URL.createObjectURL(file);
+  try{
+    return await new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.onload=()=>resolve(img);
+      img.onerror=()=>reject(photoError('decode_error','A fájl képfejléce felismerhető, de a képadatok nem dekódolhatók. A kép sérült lehet, vagy a böngésző nem támogatja ezt a változatot.',true));
+      img.src=src;
+    });
+  }finally{URL.revokeObjectURL(src);}
+}
+async function encodePhoto(file){
+  if(file.size===0)throw photoError('empty_file','A kiválasztott fájl üres. Válassz másik képet.');
+  if(file.size>MAX_INPUT_BYTES)throw photoError('input_too_large','A kiválasztott kép nagyobb 30 MB-nál.');
+  const mime=await photoMime(file);
+  // A felismert típussal készült Blob nem örökli a pontatlan/hiányzó MIME-adatot.
+  const img=await decodeImage(file.slice(0,file.size,mime));
+  const canvas=document.createElement('canvas');
+  try{
+    const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+    if(!w||!h)throw photoError('decode_error','A kép dekódolása érvénytelen képméretet adott.',true);
+    let edge=1600;
+    for(let attempt=0;attempt<7;attempt++){
+      const scale=Math.min(1,edge/Math.max(w,h));
+      canvas.width=Math.max(1,Math.round(w*scale));
+      canvas.height=Math.max(1,Math.round(h*scale));
+      const ctx=canvas.getContext('2d',{alpha:false});
+      if(!ctx)throw photoError('canvas_unsupported','Ez a böngésző nem támogatja a canvas képfeldolgozást.');
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      try{ctx.drawImage(img,0,0,canvas.width,canvas.height);}catch{throw photoError('encode_error','A kép canvasra rajzolása sikertelen. Próbálj másik képet.');}
+      for(const quality of [.86,.72,.58]){
+        const blob=await canvasBlob(canvas,quality);
+        if(blob.type==='image/jpeg'&&blob.size>4&&blob.size<=MAX_IMAGE_BYTES)return {blob,width:canvas.width,height:canvas.height};
+      }
+      edge=Math.round(edge*.75);
+    }
+    throw photoError('output_too_large','A képet nem sikerült az 1,5 MB-os kimeneti méretkorlát alá tömöríteni.');
+  }finally{
+    if(typeof img.close==='function')img.close();
+    canvas.width=canvas.height=1;
+  }
+}
+async function blobBase64(blob){
+  const dataUrl=await readPhotoBlob(blob,true);
+  const prefix='data:image/jpeg;base64,';
+  if(!dataUrl.startsWith(prefix)||dataUrl.length===prefix.length)throw photoError('read_error','Az átkódolt JPEG beolvasása sikertelen.',true);
+  return dataUrl.slice(prefix.length);
+}
+async function preparePhoto(file,job){
+  // Legfeljebb két teljes kísérlet; csak az olvasási/dekódolási hiba ismételhető.
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const out=await encodePhoto(file);
+      const base64=await blobBase64(out.blob);
+      return {out,base64};
+    }catch(error){
+      if(!error.retryable)throw error;
+      if(attempt===1){
+        error.message+=' Az egyszeri automatikus újrapróbálkozás is sikertelen volt.';
+        throw error;
+      }
+      if(job!==photoJob)throw error;
+      $('photoInfo').textContent='Átmeneti olvasási vagy dekódolási hiba. Egyszeri automatikus újrapróbálkozás…';
+      await new Promise(resolve=>setTimeout(resolve,200));
+      if(job!==photoJob)throw error;
+    }
+  }
+}
+
+$('photo').addEventListener('change',async()=>{const job=++photoJob;clearPreview();const file=$('photo').files[0];processing=!!file;$('photoInfo').textContent=file?'Képfeldolgozás folyamatban…':'Nincs kiválasztott fénykép.';refreshButton();if(!file)return;try{const {out,base64}=await preparePhoto(file,job);if(job!==photoJob)return;if(!base64||base64.length>MAX_BASE64)throw new Error('A kódolt kép túl nagy.');photoBase64=base64;previewUrl=URL.createObjectURL(out.blob);$('preview').src=previewUrl;$('preview').hidden=false;$('photoInfo').textContent=`Beküldendő JPEG: ${out.width} × ${out.height} képpont, ${Math.ceil(out.blob.size/1024)} KiB. Az eredeti fájl nem kerül továbbításra.`;reportStatus('A fénykép előkészítve.','ok');}catch(e){if(job!==photoJob)return;$('photo').value='';$('photoInfo').textContent='Nem sikerült előkészíteni a fényképet.';reportStatus(e.message,'error');}finally{if(job===photoJob){processing=false;refreshButton();}}});
+const errorMessages={invalid_request:'Érvénytelen beküldési adatok.',too_large:'A beküldés túl nagy.',missing_vehicle:'Hiányzik a járműazonosító.',invalid_photo:'A fénykép formátuma vagy mérete nem megfelelő.',missing_token:'Hiányzik a robotellenőrzés tokenje.',verification_failed:'A robotellenőrzés nem sikerült. Ismételd meg.',daily_limit:'Elértük a napi beküldési korlátot.',busy:'A levélküldő szolgáltatás foglalt.',delivery_failed:'A beküldést a levélküldő szolgáltatás nem igazolta vissza. Az adatok esetleg már megérkeztek, ezért ne küldd el rögtön újra.',service_error:'A feldolgozás közben technikai hiba történt; a beküldés sikeressége nem igazolható. Az adatok esetleg már megérkeztek, ezért ne küldd el rögtön újra.',forbidden:'A webhely nincs engedélyezve.',configuration:'A háttérszolgáltatás nincs megfelelően beállítva.'};
+form.addEventListener('input',refreshButton);form.addEventListener('change',refreshButton);
+form.addEventListener('submit',async e=>{e.preventDefault();if(!HOST_OK||busy||processing||!photoBase64||!token||!form.reportValidity())return;if(!$('vehicle').value.trim()){reportStatus('Add meg a járműazonosítót.','error');$('vehicle').focus();return;}const payload={vehicle:$('vehicle').value.trim(),route:$('route').value.trim(),location:$('location').value.trim(),observedAt:$('observedAt').value,comment:$('comment').value.trim(),photoBase64,turnstileToken:token};busy=true;token='';$('closeReport').disabled=true;for(const el of form.querySelectorAll('input,textarea'))el.disabled=true;refreshButton();reportStatus('Beküldés folyamatban…');try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit'});const data=await res.json();if(res.ok&&data.ok===true){++photoJob;form.reset();clearPreview();$('photoInfo').textContent='Nincs kiválasztott fénykép.';reportStatus('Köszönjük! A szolgáltatás visszaigazolta a beküldést. Ez még nem jelenti a jármű felvételét a követett járművekhez.','ok');}else{const code=typeof data.error==='string'?data.error:'ismeretlen';reportStatus((errorMessages[code]||'A beküldés sikertelen.')+' ('+code+')','error');}}catch{reportStatus('Hálózati hiba vagy érvénytelen válasz. Az adatok esetleg már megérkeztek; ne küldd el rögtön újra.','error');}finally{for(const el of form.querySelectorAll('input,textarea'))el.disabled=false;busy=false;$('closeReport').disabled=false;resetChallenge();refreshButton();}});
+$('openReport').addEventListener('click',()=>{if(dialog.open)return;dialog.showModal();if(!started){started=true;loadTurnstile();}else if(widgetId!==null&&!token&&!busy){resetChallenge();}refreshButton();});
+$('closeReport').addEventListener('click',()=>{if(!busy)dialog.close();});
+dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+dialog.addEventListener('close',()=>{$('openReport').focus();});
+const privacyDialog=$('privacyDialog');
+let privacyOpener=null;
+function openPrivacy(opener){if(privacyDialog.open)return;privacyOpener=opener;privacyDialog.showModal();privacyDialog.scrollTop=0;$('privacyHeading').focus();}
+$('openReportPrivacy').addEventListener('click',()=>openPrivacy($('openReportPrivacy')));
+$('openFormPrivacy').addEventListener('click',()=>openPrivacy($('openFormPrivacy')));
+$('closePrivacy').addEventListener('click',()=>privacyDialog.close());
+privacyDialog.addEventListener('close',()=>{privacyOpener?.focus();});
+refreshButton();
+
+})();
+</script></body></html>
