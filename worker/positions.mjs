@@ -401,7 +401,11 @@ function legacyRows(raw){
 
 /* Elkülönített, percenként gyorsítótárazott GTFS-RT fényjármű-adatok. */
 const MAV_FEEDS=Object.freeze({
- rail:{url:'https://jbb.ghsq.de/gtfs/hu/1_198/vehicle-positions.pb',targets:[{id:'mav-szili-431095',vehicleId:'1:915504310953',plate:'431 095'}]},
+ rail:{url:'https://jbb.ghsq.de/gtfs/hu/1_198/vehicle-positions.pb',targets:[{id:'mav-szili-431095',vehicleId:'1:915504310953',plate:'431 095'},{id:'mav-bz-117339',vehicleId:'1:955501173392',plate:'117 339'},
+ // A 340-es UIC-azonosító a pályaszámból ellenőrzőszámmal képzett; csak tényleges friss feed-rekord esetén jelenítjük meg.
+ {id:'mav-bz-117340',vehicleId:'1:955501173400',plate:'117 340'}]},
+ // A HÉV külön feedből érkezik; a 83-as azonosító csak a tényleges rekord megjelenésekor igazolható.
+ hev:{url:'https://jbb.ghsq.de/gtfs/hu/1_1164/vehicle-positions.pb',targets:[{id:'mav-hev-83',vehicleId:'1:83',plate:'83'}]},
  bus:{url:'https://jbb.ghsq.de/gtfs/hu/hkir/vehicle-positions.pb',targets:[{id:'volan-aoav901',vehicleId:'hkir:hkir_AOAV901',plate:'AO-AV-901'},{id:'volan-sef384',vehicleId:'hkir:hkir_SEF384',plate:'SEF-384'}]}
 });
 const gtfsDecoder=new TextDecoder();
@@ -424,7 +428,9 @@ function parseMavGtfs(bytes,feed,at=now()){
   const p=pbSub(v,2),trip=pbSub(v,1),lat=pbFloat(p,1),lon=pbFloat(p,2),timestamp=pbGet(v,5,0),bearing=pbFloat(p,3),speed=pbFloat(p,5);
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<45||lat>49||lon<16||lon>23||!Number.isFinite(timestamp)||at-timestamp< -30||at-timestamp>300)continue;
   if(best.has(target.id)&&best.get(target.id).timestamp>=timestamp)continue;
-  const routeId=pbStr(trip,5),routeName=feed===MAV_FEEDS.rail&&/^Z70$/.test(routeId?.split('|').at(-1)||'')?'Z70':target.id==='volan-sef384'&&routeId==='hkir:hkir_V-O-200-1134'?'1134':null;
+  const routeId=pbStr(trip,5),hevRoute=routeId?.split('|').at(-1);
+  if(feed===MAV_FEEDS.hev&&!/^H[5-9]$/.test(hevRoute||''))continue;
+  const routeName=feed===MAV_FEEDS.hev?hevRoute:feed===MAV_FEEDS.rail&&/^Z70$/.test(routeId?.split('|').at(-1)||'')?'Z70':target.id==='volan-sef384'&&routeId==='hkir:hkir_V-O-200-1134'?'1134':null;
   best.set(target.id,{id:target.id,status:'ok',vehicleId,licensePlate:target.plate,lat,lon,timestamp,bearing:Number.isFinite(bearing)&&bearing>=0&&bearing<360?bearing:null,speedKmh:Number.isFinite(speed)&&speed>=0?Math.round(speed*36)/10:null,routeId,routeName,source:'MÁV GTFS-RT',isEstimated:false});
  }
  return feed.targets.map(t=>best.get(t.id)||{id:t.id,status:'unavailable',source:'MÁV GTFS-RT',detail:'Jelenleg nincs friss helyzetadat.'});
@@ -434,11 +440,11 @@ async function mavGtfsResponse(request,env,feedId){
  if(!Object.hasOwn(MAV_FEEDS,feedId))return json({error:'Ismeretlen adatforrás.'},400);
  const feed=MAV_FEEDS[feedId],fleet=CATALOG.filter(e=>feed.targets.some(t=>t.id===e.id)).map(publicEntry);
  const empty=(detail,status='unavailable')=>feed.targets.map(t=>({id:t.id,status,source:'MÁV GTFS-RT',detail}));
- // A régi oldal egyetlen buszt vár; az új oldal a bővített listát kéri.
- const legacyBus=feedId==='bus'&&new URL(request.url).searchParams.get('extended')!=='1';
- const view=value=>legacyBus?{...value,fleet:value.fleet.filter(e=>e.id==='volan-aoav901'),vehicles:value.vehicles.filter(v=>v.id==='volan-aoav901')}:value;
+ // A régi oldal egyetlen buszt/vonatot vár; a HÉV-nek nincs régi listája.
+ const legacyId=feedId!=='hev'&&new URL(request.url).searchParams.get('extended')!=='1'?(feedId==='bus'?'volan-aoav901':'mav-szili-431095'):null;
+ const view=value=>legacyId?{...value,fleet:value.fleet.filter(e=>e.id===legacyId),vehicles:value.vehicles.filter(v=>v.id===legacyId)}:value;
  if(env.MAV_GTFS_DISABLED==='1')return json(view({schemaVersion:2,fleet,vehicles:empty('A MÁV GTFS-adatkapcsolat kikapcsolva.'),checked:now()}));
- const key=new Request(new URL((feedId==='bus'?'/__mav-gtfs-v2/':'/__mav-gtfs-v1/')+feedId,request.url));
+ const key=new Request(new URL('/__mav-gtfs-v2/'+feedId,request.url));
  try{const hit=await caches.default.match(key);if(hit)return json(view(await hit.json()),200,60);}catch{}
  if(!mavPending.has(feedId)){
   const job=(async()=>{

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import worker,{CATALOG,buildFleet,matches,parseVehicles,fresh} from './positions.mjs';
+import worker,{CATALOG,buildFleet,matches,parseVehicles,fresh,parseMavGtfs,MAV_FEEDS} from './positions.mjs';
 const at=Math.floor(Date.now()/1000),status={bkk:'ok',mav:'ok'};
 const position=(plate,id,extra={})=>({vehicleId:'BKK_'+id,licensePlate:plate,routeId:'3190',destination:'Batthyány tér',lat:47.5,lon:19.05,timestamp:at-10,bearing:0,source:'BKK OpenData',agency:'BKK',isEstimated:false,...extra});
 const row=(result,id)=>result.vehicles.find(v=>v.id===id);
@@ -69,5 +69,39 @@ test('API supports both schemas, rejects estimates and keeps cached raw data sep
   const response=await get('/api/positions?schema=2'),body=await response.json();assert.equal(body.schemaVersion,2);assert.equal(row(body,'tatra-4012').status,'ok');assert.equal(row(body,'tatra-4120').status,'unavailable');assert.equal(calls,2);assert.equal(response.headers.get('Cache-Control'),'no-store');assert.equal(JSON.stringify(body).includes('test-placeholder'),false);
   assert.equal((await get('/api/lookup?plate=UNRELATED')).status,400);
   assert.equal((await worker.fetch(new Request('https://worker.test/api/positions',{method:'POST'}),{})).status,405);
+ }finally{globalThis.fetch=originalFetch;delete globalThis.caches;}
+});
+
+// A fény-HÉV élő azonosítója egyelőre nem megfigyelt; a szintetikus rekord csak a feldolgozást teszteli.
+const varint=n=>{let v=BigInt(n),out=[];while(v>=128n){out.push(Number(v&127n)|128);v>>=7n;}out.push(Number(v));return Buffer.from(out);};
+const msg=(...parts)=>Buffer.concat(parts);
+const bytes=(id,b)=>{b=Buffer.from(b);return msg(varint(id*8+2),varint(b.length),b);};
+const num=(id,n)=>msg(varint(id*8),varint(n));
+const float=(id,n)=>{const b=Buffer.alloc(4);b.writeFloatLE(n);return msg(varint(id*8+5),b);};
+const hevEntity=({id='1:83',route='1:1164|FONT|MNR2007|440|H5||FFFFFF|821066|109||H5',time=at,lat=47.55,lon=19.04}={})=>bytes(2,bytes(4,msg(bytes(8,bytes(1,id)),bytes(1,bytes(5,route)),bytes(2,msg(float(1,lat),float(2,lon))),num(5,time))));
+const feed=(...entities)=>msg(bytes(1,bytes(1,'2.0')),...entities);
+test('HÉV GTFS exact identifier and HÉV route required; valid fresh H5 position is returned',()=>{
+ const rows=parseMavGtfs(feed(hevEntity({id:'1:995'}),hevEntity()),MAV_FEEDS.hev,at);
+ assert.equal(rows.length,1);assert.equal(rows[0].id,'mav-hev-83');assert.equal(rows[0].status,'ok');assert.equal(rows[0].routeName,'H5');assert.equal(rows[0].isEstimated,false);
+ for(const opts of [{id:'1:183'},{id:'1:995'},{route:'1:abc|Z70'},{time:at-301},{time:at+31},{lat:50}]){
+  const v=parseMavGtfs(feed(hevEntity(opts)),MAV_FEEDS.hev,at)[0];assert.equal(v.status,'unavailable');assert.equal(v.lat,undefined);
+ }
+});
+test('Separate HEV endpoint, cache and disabled mode preserve existing rail/bus response sizes',async()=>{
+ const originalFetch=globalThis.fetch,cache=new Map();let calls=[];
+ globalThis.caches={default:{match:async key=>cache.get(key.url)?.clone(),put:async(key,value)=>cache.set(key.url,value)}};
+ globalThis.fetch=async url=>{calls.push(String(url));return new Response(String(url).includes('1_1164')?feed(hevEntity()):feed());};
+ try{
+  const get=async (q,env={})=>(await worker.fetch(new Request('https://worker.test/api/mav-positions?'+q),env)).json();
+  assert.equal((await get('feed=hev&extended=1')).vehicles[0].status,'ok');
+  assert.equal((await get('feed=hev')).vehicles[0].id,'mav-hev-83');
+  assert.equal(calls.length,1);
+  assert.equal((await get('feed=rail&extended=1')).vehicles.length,3);
+  assert.equal((await get('feed=rail')).vehicles[0].id,'mav-szili-431095');
+  assert.equal((await get('feed=rail')).vehicles.length,1);
+  assert.equal((await get('feed=bus&extended=1')).vehicles.length,2);
+  assert.equal((await get('feed=bus')).vehicles.length,1);
+  assert.equal(calls.length,3);
+  assert.equal((await get('feed=hev',{MAV_GTFS_DISABLED:'1'})).vehicles[0].status,'unavailable');
  }finally{globalThis.fetch=originalFetch;delete globalThis.caches;}
 });
